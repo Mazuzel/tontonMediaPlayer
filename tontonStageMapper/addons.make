@@ -1,0 +1,6 @@
+ofxOpenCv
+ofxCv
+ofxGui
+ofxMidi
+ofxTensorFlow2
+ofxXmlSettings
