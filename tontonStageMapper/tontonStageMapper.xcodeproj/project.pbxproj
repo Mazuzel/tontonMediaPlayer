@@ -34,6 +34,15 @@
 		"8D410BB1-D2EF-4F1B-812C-8A87D9F961DF" /* Helpers.cpp in Sources */ = {isa = PBXBuildFile; fileRef = "FC2504CA-BE6F-46CC-931F-5757C937802A" /* Helpers.cpp */; };
 		"8D470CD7-BC61-417E-8015-34B55AE29B38" /* ofxTensorFlow2Utils.cpp in Sources */ = {isa = PBXBuildFile; fileRef = "0A63B074-5801-4C49-9E78-03569E04579C" /* ofxTensorFlow2Utils.cpp */; };
 		"8E6C5FDD-1960-47C4-9091-96623A0E2E0A" /* ofxMidiTimecode.cpp in Sources */ = {isa = PBXBuildFile; fileRef = "51F1BC95-3BDF-48D5-9712-9D52B7D7BF63" /* ofxMidiTimecode.cpp */; };
+		9A234B612C6E4A770026C3B9 /* dnnSource.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 9A234B5F2C6E4A770026C3B9 /* dnnSource.cpp */; };
+		9AE171BE2C5294D5000714DE /* shadersSource.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 9AE171BA2C5294D5000714DE /* shadersSource.cpp */; };
+		9AE171BF2C5294D5000714DE /* videoClipSource.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 9AE171BC2C5294D5000714DE /* videoClipSource.cpp */; };
+		9AE171C02C5294D5000714DE /* QuadSurface.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 9AE171BD2C5294D5000714DE /* QuadSurface.cpp */; };
+		9AE171CA2C529539000714DE /* HomographyHelper.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 9AE171C62C529539000714DE /* HomographyHelper.cpp */; };
+		9AE171CB2C529539000714DE /* color.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 9AE171C92C529539000714DE /* color.cpp */; };
+		9AE171D12C529572000714DE /* Vec2.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 9AE171CE2C529572000714DE /* Vec2.cpp */; };
+		9AE171D22C529572000714DE /* Vec3.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 9AE171D02C529572000714DE /* Vec3.cpp */; };
+		9AE171D62C5522DD000714DE /* tickCounter.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 9AE171D42C5522DD000714DE /* tickCounter.cpp */; };
 		"9FC6F36A-51BC-471F-93FD-F14BBBD9300D" /* ofxSliderGroup.cpp in Sources */ = {isa = PBXBuildFile; fileRef = "0FB97DEA-B2FA-4698-B48A-09636C1C4023" /* ofxSliderGroup.cpp */; };
 		"A1E61077-5319-4075-9CFD-C362FFD29C12" /* Tracker.cpp in Sources */ = {isa = PBXBuildFile; fileRef = "720FE3DC-17F9-4261-B978-6DFC966CDCA5" /* Tracker.cpp */; };
 		"A39593F2-AADF-4122-884B-35E50D0AFDF4" /* ofxCvContourFinder.cpp in Sources */ = {isa = PBXBuildFile; fileRef = "58C6BC21-06DE-4413-B0BA-8FF20C5A49E7" /* ofxCvContourFinder.cpp */; };
@@ -518,11 +527,30 @@
 		"99AD1D3E-66D9-4EA8-A371-A7590053403B" /* all_indices.h */ = {isa = PBXFileReference; explicitFileType = sourcecode.c.h; fileEncoding = 4; name = all_indices.h; path = ../../../addons/ofxOpenCv/libs/opencv/include/opencv2/flann/all_indices.h; sourceTree = SOURCE_ROOT; };
 		"99B2C953-6E74-49BA-A66D-8FFAD1CF4C7B" /* limits.hpp */ = {isa = PBXFileReference; explicitFileType = sourcecode.c.h; fileEncoding = 4; name = limits.hpp; path = ../../../addons/ofxOpenCv/libs/opencv/include/opencv2/core/cuda/limits.hpp; sourceTree = SOURCE_ROOT; };
 		"99F1C6AB-E0B0-40A5-AAA6-D39E3AC72E84" /* datatype.h */ = {isa = PBXFileReference; explicitFileType = sourcecode.c.h; fileEncoding = 4; name = datatype.h; path = ../../../addons/ofxTensorFlow2/libs/cppflow/include/cppflow/datatype.h; sourceTree = SOURCE_ROOT; };
+		9A234B5F2C6E4A770026C3B9 /* dnnSource.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = dnnSource.cpp; sourceTree = "<group>"; };
+		9A234B602C6E4A770026C3B9 /* dnnSource.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = dnnSource.h; sourceTree = "<group>"; };
 		"9A436AC9-7989-49A6-B4DD-306B9D3C441F" /* common.hpp */ = {isa = PBXFileReference; explicitFileType = sourcecode.c.h; fileEncoding = 4; name = common.hpp; path = ../../../addons/ofxOpenCv/libs/opencv/include/opencv2/core/cuda/common.hpp; sourceTree = SOURCE_ROOT; };
 		"9A53C3A0-D742-4675-992A-4259636BB511" /* calib3d.hpp */ = {isa = PBXFileReference; explicitFileType = sourcecode.c.h; fileEncoding = 4; name = calib3d.hpp; path = ../../../addons/ofxOpenCv/libs/opencv/include/opencv2/calib3d.hpp; sourceTree = SOURCE_ROOT; };
 		"9A801D31-B1EB-476F-8288-DF92A3A8C79B" /* warp_shuffle.hpp */ = {isa = PBXFileReference; explicitFileType = sourcecode.c.h; fileEncoding = 4; name = warp_shuffle.hpp; path = ../../../addons/ofxOpenCv/libs/opencv/include/opencv2/core/cuda/warp_shuffle.hpp; sourceTree = SOURCE_ROOT; };
 		"9A8902FA-CD57-4F84-9972-F9FEE6C11219" /* oak.hpp */ = {isa = PBXFileReference; explicitFileType = sourcecode.c.h; fileEncoding = 4; name = oak.hpp; path = ../../../addons/ofxOpenCv/libs/opencv/include/opencv2/gapi/oak/oak.hpp; sourceTree = SOURCE_ROOT; };
 		"9A9D1343-D32B-4B1A-99AC-04FBDF2C77B1" /* garg.hpp */ = {isa = PBXFileReference; explicitFileType = sourcecode.c.h; fileEncoding = 4; name = garg.hpp; path = ../../../addons/ofxOpenCv/libs/opencv/include/opencv2/gapi/garg.hpp; sourceTree = SOURCE_ROOT; };
+		9AE171B82C5294D5000714DE /* shadersSource.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = shadersSource.h; sourceTree = "<group>"; };
+		9AE171B92C5294D5000714DE /* QuadSurface.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = QuadSurface.h; sourceTree = "<group>"; };
+		9AE171BA2C5294D5000714DE /* shadersSource.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = shadersSource.cpp; sourceTree = "<group>"; };
+		9AE171BB2C5294D5000714DE /* videoClipSource.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = videoClipSource.h; sourceTree = "<group>"; };
+		9AE171BC2C5294D5000714DE /* videoClipSource.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = videoClipSource.cpp; sourceTree = "<group>"; };
+		9AE171BD2C5294D5000714DE /* QuadSurface.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = QuadSurface.cpp; sourceTree = "<group>"; };
+		9AE171C62C529539000714DE /* HomographyHelper.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; name = HomographyHelper.cpp; path = Utils/HomographyHelper.cpp; sourceTree = "<group>"; };
+		9AE171C72C529539000714DE /* color.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = color.h; path = Utils/color.h; sourceTree = "<group>"; };
+		9AE171C82C529539000714DE /* HomographyHelper.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = HomographyHelper.h; path = Utils/HomographyHelper.h; sourceTree = "<group>"; };
+		9AE171C92C529539000714DE /* color.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; name = color.cpp; path = Utils/color.cpp; sourceTree = "<group>"; };
+		9AE171CD2C529572000714DE /* Vec3.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = Vec3.h; path = Types/Vec3.h; sourceTree = "<group>"; };
+		9AE171CE2C529572000714DE /* Vec2.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; name = Vec2.cpp; path = Types/Vec2.cpp; sourceTree = "<group>"; };
+		9AE171CF2C529572000714DE /* Vec2.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = Vec2.h; path = Types/Vec2.h; sourceTree = "<group>"; };
+		9AE171D02C529572000714DE /* Vec3.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; name = Vec3.cpp; path = Types/Vec3.cpp; sourceTree = "<group>"; };
+		9AE171D32C54641A000714DE /* songEvent.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = songEvent.h; sourceTree = "<group>"; };
+		9AE171D42C5522DD000714DE /* tickCounter.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = tickCounter.cpp; sourceTree = "<group>"; };
+		9AE171D52C5522DD000714DE /* tickCounter.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = tickCounter.h; sourceTree = "<group>"; };
 		"9B2A8238-4154-46E3-B5CC-06A285B64359" /* ObjectFinder.h */ = {isa = PBXFileReference; explicitFileType = sourcecode.c.h; fileEncoding = 4; name = ObjectFinder.h; path = ../../../addons/ofxCv/libs/ofxCv/include/ofxCv/ObjectFinder.h; sourceTree = SOURCE_ROOT; };
 		"9B88B6F3-71FB-4D94-AD3F-702D9759E01B" /* emulation.hpp */ = {isa = PBXFileReference; explicitFileType = sourcecode.c.h; fileEncoding = 4; name = emulation.hpp; path = ../../../addons/ofxOpenCv/libs/opencv/include/opencv4/opencv2/core/cuda/emulation.hpp; sourceTree = SOURCE_ROOT; };
 		"9B8A889E-684C-4D66-8876-1DDDF1A77419" /* cfg_params.hpp */ = {isa = PBXFileReference; explicitFileType = sourcecode.c.h; fileEncoding = 4; name = cfg_params.hpp; path = ../../../addons/ofxOpenCv/libs/opencv/include/opencv2/gapi/streaming/onevpl/cfg_params.hpp; sourceTree = SOURCE_ROOT; };
@@ -1804,6 +1832,28 @@
 			path = ../../../addons/ofxOpenCv/libs/opencv/include/opencv2/ts;
 			sourceTree = SOURCE_ROOT;
 		};
+		9AE171C52C52952E000714DE /* Utils */ = {
+			isa = PBXGroup;
+			children = (
+				9AE171C92C529539000714DE /* color.cpp */,
+				9AE171C72C529539000714DE /* color.h */,
+				9AE171C62C529539000714DE /* HomographyHelper.cpp */,
+				9AE171C82C529539000714DE /* HomographyHelper.h */,
+			);
+			name = Utils;
+			sourceTree = "<group>";
+		};
+		9AE171CC2C52954A000714DE /* Types */ = {
+			isa = PBXGroup;
+			children = (
+				9AE171CE2C529572000714DE /* Vec2.cpp */,
+				9AE171CF2C529572000714DE /* Vec2.h */,
+				9AE171D02C529572000714DE /* Vec3.cpp */,
+				9AE171CD2C529572000714DE /* Vec3.h */,
+			);
+			name = Types;
+			sourceTree = "<group>";
+		};
 		"A13CC9B3-CBAB-4962-A330-2EEE8FF59E6E" /* ml */ = {
 			isa = PBXGroup;
 			children = (
@@ -2379,6 +2429,19 @@
 		E4B69E1C0A3A1BDC003C02F2 /* src */ = {
 			isa = PBXGroup;
 			children = (
+				9A234B5F2C6E4A770026C3B9 /* dnnSource.cpp */,
+				9A234B602C6E4A770026C3B9 /* dnnSource.h */,
+				9AE171D42C5522DD000714DE /* tickCounter.cpp */,
+				9AE171D52C5522DD000714DE /* tickCounter.h */,
+				9AE171D32C54641A000714DE /* songEvent.h */,
+				9AE171CC2C52954A000714DE /* Types */,
+				9AE171C52C52952E000714DE /* Utils */,
+				9AE171BD2C5294D5000714DE /* QuadSurface.cpp */,
+				9AE171B92C5294D5000714DE /* QuadSurface.h */,
+				9AE171BA2C5294D5000714DE /* shadersSource.cpp */,
+				9AE171B82C5294D5000714DE /* shadersSource.h */,
+				9AE171BC2C5294D5000714DE /* videoClipSource.cpp */,
+				9AE171BB2C5294D5000714DE /* videoClipSource.h */,
 				E4B69E1D0A3A1BDC003C02F2 /* main.cpp */,
 				E4B69E1E0A3A1BDC003C02F2 /* ofApp.cpp */,
 				E4B69E1F0A3A1BDC003C02F2 /* ofApp.h */,
@@ -2774,12 +2837,18 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				9AE171C02C5294D5000714DE /* QuadSurface.cpp in Sources */,
+				9AE171D62C5522DD000714DE /* tickCounter.cpp in Sources */,
 				E4B69E200A3A1BDC003C02F2 /* main.cpp in Sources */,
+				9AE171D22C529572000714DE /* Vec3.cpp in Sources */,
+				9AE171BE2C5294D5000714DE /* shadersSource.cpp in Sources */,
 				E4B69E210A3A1BDC003C02F2 /* ofApp.cpp in Sources */,
+				9AE171D12C529572000714DE /* Vec2.cpp in Sources */,
 				"AE0EE1E3-0096-4BC1-B20C-CE7A9E65BCD5" /* ofxCvColorImage.cpp in Sources */,
 				"A39593F2-AADF-4122-884B-35E50D0AFDF4" /* ofxCvContourFinder.cpp in Sources */,
 				"3EB36529-7C0E-4301-BA50-21438030751F" /* ofxCvFloatImage.cpp in Sources */,
 				"1F9AA385-8F61-4B60-A611-786AF331BB90" /* ofxCvGrayscaleImage.cpp in Sources */,
+				9AE171CA2C529539000714DE /* HomographyHelper.cpp in Sources */,
 				"DAD0CC0A-AA9A-43C6-8430-172AA25AB426" /* ofxCvHaarFinder.cpp in Sources */,
 				"3DC011D7-ED3B-483B-AABD-35BDA5B61832" /* ofxCvImage.cpp in Sources */,
 				"E26F4003-F37A-47EF-80FB-C04731947D58" /* ofxCvShortImage.cpp in Sources */,
@@ -2798,6 +2867,7 @@
 				"AE58816E-004A-4D95-B860-E8B460B88465" /* Wrappers.cpp in Sources */,
 				"3CB3400C-82F2-4775-9803-38BD6DC9D653" /* ofxBaseGui.cpp in Sources */,
 				"BAFF2581-3EA4-4C20-94DD-56700620C810" /* ofxButton.cpp in Sources */,
+				9AE171CB2C529539000714DE /* color.cpp in Sources */,
 				"F7110784-C01E-4A5D-BAB9-346E335D8CE1" /* ofxColorPicker.cpp in Sources */,
 				"C5DC7CC7-CE34-46E9-9E75-F1B10EB484E2" /* ofxGuiGroup.cpp in Sources */,
 				"6686253C-A35C-40C5-8EEA-252BC5BD287F" /* ofxInputField.cpp in Sources */,
@@ -2814,7 +2884,9 @@
 				"E6C13466-3783-4FDE-BDC1-0AC78E59D185" /* ofxMidiClock.cpp in Sources */,
 				"F233201A-E3D3-429A-9F4E-3B164AEDD901" /* ofxMidiIn.cpp in Sources */,
 				"F3E9810A-13F1-4690-BF6C-4D7F37B2A8E5" /* ofxMidiMessage.cpp in Sources */,
+				9AE171BF2C5294D5000714DE /* videoClipSource.cpp in Sources */,
 				"5866E7AD-A1A3-4C9C-9C2B-D63BB2CB3378" /* ofxMidiOut.cpp in Sources */,
+				9A234B612C6E4A770026C3B9 /* dnnSource.cpp in Sources */,
 				"8E6C5FDD-1960-47C4-9091-96623A0E2E0A" /* ofxMidiTimecode.cpp in Sources */,
 				"2250860E-7983-4A4C-8124-07DD8F2A0198" /* ofxTF2Model.cpp in Sources */,
 				"86E389D8-36B5-49E0-B0CD-C626C696F08F" /* ofxTF2ThreadedModel.cpp in Sources */,
