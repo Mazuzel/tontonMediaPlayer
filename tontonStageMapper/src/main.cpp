@@ -12,7 +12,7 @@ int main() {
     xmlSettings.loadFile("settings.xml");
 
     // main window (daw)
-    settings.setSize(800, 600);
+    settings.setSize(800, 500);
     settings.setPosition(glm::vec2(810, 30));
     settings.resizable = false;
     settings.windowMode = OF_WINDOW;

@@ -39,7 +39,6 @@ void ShadersSource::draw(int targetWidth, int targetHeight, int ticks, float tim
 {
     if (m_events.size() == 0) return;
     
-    ofLog() << "m_currentSongPartIndex: " << m_currentSongPartIndex << ", ticks: " << ticks;
     while (m_currentSongPartIndex < m_events.size() && ticks >= m_events[m_currentSongPartIndex + 1].tick)
     {
         m_currentSongPartIndex += 1;

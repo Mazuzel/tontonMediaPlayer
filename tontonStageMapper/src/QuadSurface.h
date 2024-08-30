@@ -15,7 +15,7 @@ class QuadSurface {
 		void setup(
 			Vec3 p1, Vec3 p2, Vec3 p3, Vec3 p4,
 			Vec2 t1, Vec2 t2, Vec2 t3, Vec2 t4);
-		void draw(ofTexture& texture);
+		void draw(ofTexture& texture, bool overrideTexCoords=false);
 		void setVertices(std::vector<Vec3> v);
 		void setTexCoords(std::vector<Vec2> t);
 

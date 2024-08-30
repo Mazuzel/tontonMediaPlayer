@@ -16,11 +16,6 @@ void QuadSurface::setup(){
 	Vec3 p3 = Vec3(1720, 880, 0.0f);
 	Vec3 p2 = Vec3(1720, 100, 0.0f);
 
-	//Vec3 p1 = Vec3(50, 50, 0.0f);
-	//Vec3 p4 = Vec3(50, 650, 0.0f);
-	//Vec3 p3 = Vec3(850, 650, 0.0f);
-	//Vec3 p2 = Vec3(850, 50, 0.0f);
-
 	// Create 4 point for the texture coordinates
 	Vec2 t1 = Vec2(0.0f, 0.0f);
 	Vec2 t2 = Vec2(1.0f, 0.0f);
@@ -56,7 +51,7 @@ void QuadSurface::setup(Vec3 p1, Vec3 p2, Vec3 p3, Vec3 p4,
 	calculateHomography();
 }
 
-void QuadSurface::draw(ofTexture& texture){
+void QuadSurface::draw(ofTexture& texture, bool overrideTexCoords){
 	if (!texture.isAllocated())
 	{
 		return;
@@ -81,6 +76,13 @@ void QuadSurface::draw(ofTexture& texture){
 		
 		ofRectangle box = getMeshBoundingBox();
 		ofMesh m = mesh;
+        if (overrideTexCoords)
+        {
+            m.setTexCoord(0, Vec2(0.0f, 0.0f).toOf());
+            m.setTexCoord(1, Vec2(1.0f, 0.0f).toOf());
+            m.setTexCoord(2, Vec2(1.0f, 1.0f).toOf());
+            m.setTexCoord(3, Vec2(0.0f, 1.0f).toOf());
+        }
 		
 		m.setVertex(0, Vec3(0, 0, 0).toOf());
 		m.setVertex(1, Vec3(box.width, 0, 0).toOf());
@@ -93,10 +95,8 @@ void QuadSurface::draw(ofTexture& texture){
 			ofEnableNormalizedTexCoords();
 			
 			glMultMatrixf(_matrix);
-			//fbo.getTexture().bind();
 			texture.bind();
 			m.draw();
-			//fbo.getTexture().unbind();
 			texture.unbind();
 			
 			if(!normalizedTexCoords){

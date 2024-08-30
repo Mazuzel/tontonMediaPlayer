@@ -2,6 +2,7 @@
 
 #include "ofMain.h"
 #include "ofxMidi.h"
+#include "ofxGui.h"
 
 #include "ofxXmlSettings.h"
 
@@ -17,6 +18,8 @@
 #define QUAD_CORNER_HWIDTH 12
 #define TEXT_LIST_SPACING 15
 #define VOLUME_MAX 2.0
+#define SCENO_VIEW_X 150
+#define SCENO_VIEW_Y 25
 
 enum MidiCommandType {
     PLAY=0,
@@ -69,6 +72,10 @@ private:
     double getCurrentSongTimeMs();
     void startVideoPlayback();
     void stopVideoPlayback();
+    void addSurface();
+    void extendSource(bool& event);
+    ofVec2f translateMouseCoordToMappingFbo(ofVec2f mouse);
+    ofVec2f translateMappingFboCoordToScreen(ofVec2f mouse);
     ofxMidiIn midiIn;
     
     // song structure and events
@@ -77,7 +84,8 @@ private:
     // internal video handlers
     VideoClipSource m_videoClipSource;
     std::vector<QuadSurface> m_quadSurfaces;
-    std::vector<ofFbo> m_fboSources;
+    std::vector<ofFbo> m_fboSources;  // fbo per quad for classic mode
+    ofFbo m_extendedFboSource;  // unique fbo for extended mode
     ofFbo m_fboMapping;
     bool m_videoLoaded;
     
@@ -91,6 +99,9 @@ private:
     bool m_setupMappingMode = false;
     int m_quadMovedIdx = -1;
     int m_quadMovedVertexIdx = -1;
+    int m_movedQuadX;
+    int m_movedQuadY;
+    std::vector<Vec3> m_movedQuadVertices;
     
     // default video
     ofShader m_defaultShader;
@@ -124,4 +135,15 @@ private:
     
     // video monitoring
     float m_measuredVideoDelayMs = 0.0;
+    
+    // control center GUI
+    ofxPanel m_gui;
+    ofxToggle m_toggleDnnButton;
+    ofxButton m_addSurfaceButton;
+    ofxToggle m_extendSource;
+    ofxToggle m_showTvFrame;
+    
+    bool m_surfacesLock = false;
+    
+    ofImage m_tvFrame;
 };

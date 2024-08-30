@@ -122,7 +122,7 @@ void DnnSource::update() {
         toOf(imgCol, pix2pixImgIn);
         auto pix2pixInput = ofxTF2::imageToTensor(pix2pixImgIn);
         auto pix2pixInputCast = cppflow::cast(pix2pixInput, TF_UINT8, TF_FLOAT);
-        pix2pixInputCast = cppflow::mul(pix2pixInputCast, cppflow::tensor({1/455.0f}));
+        pix2pixInputCast = cppflow::mul(pix2pixInputCast, cppflow::tensor({1/255.0f}));
         pix2pixInputCast = cppflow::expand_dims(pix2pixInputCast, 0);
         std::vector<cppflow::tensor> pix2pixInputs;
         pix2pixInputs.push_back(pix2pixInputCast);

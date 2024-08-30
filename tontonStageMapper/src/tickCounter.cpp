@@ -11,13 +11,7 @@ TickCounter::~TickCounter()
 
 void TickCounter::restart()
 {
-    m_startTime = ofGetElapsedTimef();
     m_ticks = 0;
-}
-
-float TickCounter::getElapsedTime()
-{
-    return ofGetElapsedTimef() - m_startTime;
 }
 
 void TickCounter::addTick()
