@@ -6,7 +6,6 @@ void VideoClipSource::setup() {
 	m_videoWidth = 800;
 	m_videoHeight = 600;
 
-	// Allocate our FBO source, decide how big it should be
 	m_isPlaying = false;
 }
 
@@ -105,9 +104,4 @@ void VideoClipSource::draw(int targetWidth, int targetHeight) {
 	{
 		m_videoPlayer.draw(0, 0, targetWidth, targetHeight);
 	}
-}
-
-ofTexture& VideoClipSource::getTexture()
-{
-	return m_videoPlayer.getTextureReference();
 }

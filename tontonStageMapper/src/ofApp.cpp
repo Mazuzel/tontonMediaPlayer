@@ -22,7 +22,7 @@ void ofApp::setup(){
     for (uint32_t i = 0; i < m_quadSurfaces.size(); i++)
     {
         ofFbo fbo;
-        fbo.allocate(960, 540, GL_RGBA);
+        autoAllocateFbo(fbo, m_quadSurfaces[i].getVertices());
         m_fboSources.push_back(fbo);
     }
     m_fboMapping.allocate(1920, 1080, GL_RGBA);
@@ -45,22 +45,25 @@ void ofApp::setup(){
     
     loadSetlist();
     
-    m_dnnSource.setup();
+    if (m_allowDnn) m_dnnSource.setup();
     
     // GUI
     m_addSurfaceButton.addListener(this, &ofApp::addSurface);
     m_extendSource.addListener(this, &ofApp::extendSource);
+    m_subdivideVerticaly.addListener(this, &ofApp::subdivideVerticaly);
     m_gui.setup(); // most of the time you don't need a name
-    m_gui.add(m_toggleDnnButton.setup("pix2pix", false));
+    m_gui.add(m_latencySlider.setup("latency", 50, 0, 300));
+    if (m_allowDnn) m_gui.add(m_toggleDnnButton.setup("pix2pix", false));
     m_gui.add(m_extendSource.setup("extend source", false));
     m_gui.add(m_showTvFrame.setup("show TV frame", true));
     m_gui.add(m_addSurfaceButton.setup("add surface"));
+    m_gui.add(m_subdivideVerticaly.setup("vertical split"));
     m_gui.disableHeader();
     m_gui.setPosition(10, 45);
     m_gui.setDefaultWidth(SCENO_VIEW_X - 20);
     m_gui.setWidthElements(SCENO_VIEW_X - 20);
 
-    m_tvFrame.load("TV.png");
+    m_tvFrame.load("TV_v2.png");
 }
 
 //--------------------------------------------------------------
@@ -68,7 +71,10 @@ void ofApp::update(){
     
     if (m_surfacesLock) return;  // avoid updating surfaces and fbos during initialization
     
-    if (m_toggleDnnButton)
+    unsigned int currentSongPartIdx = getCurrentSongPartIdx();
+    unsigned int currentTick = int(m_tickCounter.getTickCount() / m_ticksPerBeat);
+    
+    if (m_allowDnn && m_toggleDnnButton)
     {
         m_dnnSource.update();
     }
@@ -115,6 +121,11 @@ void ofApp::update(){
         }
     }
 
+    if (m_isPlaying && (m_videoClipFiles.size() > 0))
+    {
+        m_videoMultiClipSource.update();
+    }
+    
     if (m_videoLoaded && m_isPlaying)
     {
         //float currentSongTimeMs = getCurrentSongTimeMs();
@@ -145,7 +156,7 @@ void ofApp::update(){
             // on dessine un arriËre plan au cas o˘ il n'y ait pas de vidÈo
             ofBackground(50);
         }
-        if (m_toggleDnnButton)
+        if (m_allowDnn && m_toggleDnnButton)
         {
             m_dnnSource.draw(fbosToDrawIn[i].getWidth(), fbosToDrawIn[i].getHeight());
         }
@@ -155,8 +166,21 @@ void ofApp::update(){
             {
                 m_videoClipSource.draw(fbosToDrawIn[i].getWidth(), fbosToDrawIn[i].getHeight());
             }
+
+            if (m_songEvents.size() > 0 && m_songEvents[currentSongPartIdx].clips.size() > 0)
+            {
+                int clipListIndex = (i + int(m_tickCounter.getTickCount()/(24 * 6))) % m_songEvents[currentSongPartIdx].clips.size();
+                int clipIndex = m_songEvents[currentSongPartIdx].clips[clipListIndex].index;
+                unsigned int tickStart = m_songEvents[currentSongPartIdx].clips[clipListIndex].tickStart;
+                unsigned int tickEnd = m_songEvents[currentSongPartIdx].clips[clipListIndex].tickEnd;
+                if (clipIndex >= 0 && currentTick >= tickStart && currentTick < tickEnd)
+                {
+                    m_videoMultiClipSource.draw(clipIndex, fbosToDrawIn[i].getWidth(), fbosToDrawIn[i].getHeight());
+                }
+            }
             // TODO 24 tick per beat for tonton media player, tmp way to pass info
-            m_shadersSource.draw(fbosToDrawIn[i].getWidth(), fbosToDrawIn[i].getHeight(), int(m_tickCounter.getTickCount()/24), getCurrentSongTimeMs() / 1000.0, i);
+            m_shadersSource.draw(fbosToDrawIn[i].getWidth(), fbosToDrawIn[i].getHeight(), currentTick, getCurrentSongTimeMs() / 1000.0, i);
+            
         }
         else if (m_isDefaultShaderLoaded)
         {
@@ -168,6 +192,10 @@ void ofApp::update(){
             m_defaultShader.end();
         }
         
+//        ofSetColor(0, 0, 255);
+//        ofDrawBitmapString(to_string(i), 30, 30);
+//        ofSetColor(255);
+
         fbosToDrawIn[i].end();
     }
     
@@ -188,6 +216,8 @@ void ofApp::draw(){
 
     ofShowCursor();
     ofSetColor(255);
+    
+    ofClear(0);
 
     m_fboMapping.begin();
     ofClear(0, 0, 0, 0);
@@ -244,6 +274,10 @@ void ofApp::draw(){
     ofDrawBitmapString("ticks: ", 240, 15);
     ofDrawBitmapString(to_string(int(m_tickCounter.getTickCount() / m_ticksPerBeat)), 290, 15);
     
+    // current song part
+    ofDrawBitmapString("song part:", 240, 30);
+    ofDrawBitmapString(to_string(getCurrentSongPartIdx()), 330, 30);
+    
     // fps
     std::stringstream strmFps;
     strmFps << round(ofGetFrameRate()) << " fps";
@@ -268,6 +302,7 @@ void ofApp::draw(){
 
 //--------------------------------------------------------------
 void ofApp::drawMapping(ofEventArgs& args){
+    ofClear(0);
     m_fboMapping.draw(0, 0, ofGetWidth(), ofGetHeight());
 }
 
@@ -385,6 +420,7 @@ void ofApp::loadHwConfig() {
             m_songsRootDir = settings.getValue("songs_root_dir", "songs/");
             ofLogNotice() << "config: songs_root_dir = " << m_songsRootDir;
         }
+        m_allowDnn = settings.getValue("allow_dnn", 0) == 1;
 //        m_videoStartDelayMs = settings.getValue("video_start_delay_ms", 0);
 //        if (settings.tagExists("video_speed_change_delay_ms"))
 //        {
@@ -431,6 +467,7 @@ void ofApp::loadSetlist() {
 void ofApp::loadSong()
 {
     m_videoClipSource.closeVideo();
+    m_videoMultiClipSource.closeVideos();
 
     string songName = m_setlist[m_currentSongIndex];
 
@@ -450,6 +487,7 @@ void ofApp::loadSong()
         settings.pushTag("structure");
         settings.pushTag("songparts");
         int numberOfParts = settings.getNumTags("songpart");
+        m_videoClipFiles.clear();
         for (int i = 0; i < numberOfParts; i++) {
             settings.pushTag("songpart", i);
             songEvent e;
@@ -459,6 +497,36 @@ void ofApp::loadSong()
             if (settings.tagExists("shader"))
             {
                 e.shader = settings.getValue("shader", "");
+            }
+            if (settings.tagExists("clips"))
+            {
+                settings.pushTag("clips");
+                int numberOfClips = settings.getNumTags("clip");
+                for (int j = 0; j < numberOfClips; j++)
+                {
+                    settings.pushTag("clip", j);
+                    string file = settings.getValue("file", "");
+                    if (file.size() == 0) continue;
+                    if (std::count(m_videoClipFiles.begin(), m_videoClipFiles.end(), file) == 0)
+                    {
+                        m_videoClipFiles.push_back(file);
+                    }
+                    ClipInfo clipInfo;
+                    clipInfo.name = file;
+                    
+                    clipInfo.index = getFirstOccurenceIndex(m_videoClipFiles, file);
+                    
+                    clipInfo.tickStart = e.tick;
+                    clipInfo.tickEnd = e.tick + 1000;
+                    if (settings.tagExists("display_start") && settings.tagExists("display_end"))
+                    {
+                        clipInfo.tickStart = settings.getValue("display_start", (int)(e.tick));
+                        clipInfo.tickEnd = settings.getValue("display_end", (int)(e.tick + 1000));
+                    }
+                    e.clips.push_back(clipInfo);
+                    settings.popTag();
+                }
+                settings.popTag();
             }
             m_songEvents.push_back(e);
             settings.popTag();
@@ -471,6 +539,13 @@ void ofApp::loadSong()
 
     // load shaders
     m_shadersSource.setup(m_songEvents);
+    
+    // load video clips
+    if (m_videoClipFiles.size() > 0)
+    {
+        string clipsRootDir = m_songsRootDir + songName + "/export/clips/";
+        m_videoMultiClipSource.loadVideos(clipsRootDir, m_videoClipFiles);
+    }
 }
 
 bool isCommandConsumed(MidiCommand cmd)
@@ -560,7 +635,13 @@ void ofApp::keyPressed(int key){
         case 'm':
             if (m_setupMappingMode)
             {
+                // save before exiting mapping mode
                 saveMappingNodes();
+            }
+            else if (m_subdividedQuads)
+            {
+                // reset to stored config before entering mapping mode (revert subdivision)
+                resetQuadsToSavedConfig();
             }
             m_setupMappingMode = !m_setupMappingMode;
             break;
@@ -623,14 +704,20 @@ void ofApp::mouseDragged(int x, int y, int button){
 void ofApp::mousePressed(int x, int y, int button){
     if (m_setupMappingMode)
     {
+        float minDistance = ofGetWidth();
         for (int i = 0; i < m_quadSurfaces.size(); i++)
         {
             vector<Vec3> vertices = m_quadSurfaces[i].getVertices();
             int xc = 0.25 * (vertices[0].x + vertices[1].x + vertices[2].x + vertices[3].x);
             int yc = 0.25 * (vertices[0].y + vertices[1].y + vertices[2].y + vertices[3].y);
             auto quadScreenCoord = translateMappingFboCoordToScreen(ofVec2f(xc, yc));
-            if (abs(x - quadScreenCoord.x) < QUAD_CORNER_HWIDTH && abs(y - quadScreenCoord.y) < QUAD_CORNER_HWIDTH)
+            
+            // check distance with quad center handle
+            float distance = sqrt(pow(x - quadScreenCoord.x, 2) + pow(y - quadScreenCoord.y, 2));
+            if (distance < QUAD_CORNER_HWIDTH && distance < minDistance)
+            // if (abs(x - quadScreenCoord.x) < QUAD_CORNER_HWIDTH && abs(y - quadScreenCoord.y) < QUAD_CORNER_HWIDTH)
             {
+                minDistance = distance;
                 m_quadMovedIdx = i;
                 m_quadMovedVertexIdx = -1;
                 m_movedQuadX = xc;
@@ -645,15 +732,27 @@ void ofApp::mousePressed(int x, int y, int button){
                     m_movedQuadVertices.push_back(copy);
                 }
             }
-            else {
-                for (int j = 0; j < 4; j++)
+
+            // check distance with quad corner handles
+            for (int j = 0; j < 4; j++)
+            {
+                int xHandle = x;
+                int yHandle = y;
+                if (j < 2) yHandle += QUAD_CORNER_HWIDTH;
+                else yHandle -= QUAD_CORNER_HWIDTH;
+                
+                if (j == 1 || j == 2) xHandle -= QUAD_CORNER_HWIDTH;
+                else xHandle += QUAD_CORNER_HWIDTH;
+                
+                auto verticeScreenCoord = translateMappingFboCoordToScreen(ofVec2f(vertices[j].x, vertices[j].y));
+                distance = sqrt(pow(x - verticeScreenCoord.x, 2) + pow(y - verticeScreenCoord.y, 2));
+                if (distance < QUAD_CORNER_HWIDTH && distance < minDistance)
+                //if (abs(x - verticeScreenCoord.x) < QUAD_CORNER_HWIDTH && abs(y - verticeScreenCoord.y) < QUAD_CORNER_HWIDTH)
                 {
-                    auto verticeScreenCoord = translateMappingFboCoordToScreen(ofVec2f(vertices[j].x, vertices[j].y));
-                    if (abs(x - verticeScreenCoord.x) < QUAD_CORNER_HWIDTH && abs(y - verticeScreenCoord.y) < QUAD_CORNER_HWIDTH)
-                    {
-                        m_quadMovedIdx = i;
-                        m_quadMovedVertexIdx = j;
-                    }
+                    minDistance = distance;
+                    m_movedQuadVertices.clear();
+                    m_quadMovedIdx = i;
+                    m_quadMovedVertexIdx = j;
                 }
             }
         }
@@ -718,6 +817,9 @@ double ofApp::getCurrentSongTimeMs()
             break;
         }
     }
+    
+    if (m_isPlaying) msTime += m_latencySlider;  // take latency compensation into account
+
     return msTime;
 }
 
@@ -727,6 +829,7 @@ void ofApp::startVideoPlayback()
 {
     float videoStartTime = getCurrentSongTimeMs() / 1000.0;
     m_videoClipSource.playVideo(videoStartTime);
+    m_videoMultiClipSource.playVideos();
     // m_isPlaying = true;
 }
 
@@ -759,7 +862,7 @@ void ofApp::addSurface()
     quadSurface.setVertices(vertices);
     m_quadSurfaces.push_back(quadSurface);
     ofFbo fbo;
-    fbo.allocate(960, 540, GL_RGBA);
+    autoAllocateFbo(fbo, quadSurface.getVertices());
     m_fboSources.push_back(fbo);
     
     m_surfacesLock = false;
@@ -855,9 +958,100 @@ ofVec2f ofApp::translateMouseCoordToMappingFbo(ofVec2f mouse)
     return ofVec2f(xCoordInMappingFbo, yCoordInMappingFbo);
 }
 
-ofVec2f ofApp::translateMappingFboCoordToScreen(ofVec2f mouse)
+ofVec2f ofApp::translateMappingFboCoordToScreen(ofVec2f fboCoord)
 {
-    int xQuadInScreen = mouse.x * (ofGetWidth() - SCENO_VIEW_X) / m_fboMapping.getWidth() + SCENO_VIEW_X;
-    int yquadInScreen = mouse.y * (ofGetHeight() - SCENO_VIEW_Y) / m_fboMapping.getHeight() + SCENO_VIEW_Y;
+    float xQuadInScreen = fboCoord.x * (ofGetWidth() - SCENO_VIEW_X) / m_fboMapping.getWidth() + SCENO_VIEW_X;
+    float yquadInScreen = fboCoord.y * (ofGetHeight() - SCENO_VIEW_Y) / m_fboMapping.getHeight() + SCENO_VIEW_Y;
     return ofVec2f(xQuadInScreen, yquadInScreen);
+}
+
+void ofApp::subdivideVerticaly()
+{
+    if (m_subdividedQuads) return;  // already applied
+
+    m_surfacesLock = true;
+    m_quadSurfacesConfigBackup = m_quadSurfaces;
+    m_quadSurfaces.clear();
+    m_fboSources.clear();
+    m_extendSource = false;
+    int subdivide = 2;
+    for (auto quadSurface : m_quadSurfacesConfigBackup)
+    {
+        vector<Vec3> vertices = quadSurface.getVertices();
+        // std::vector<Vec2> texCoords = quadSurface.getTexCoords();
+
+        for (unsigned int i = 0; i < 2; i++)
+        {
+            auto quadSurface = QuadSurface();
+            vector<Vec3> newVertices;
+            Vec3 v0, v1, v2, v3;
+            v0.x = vertices[0].x + (vertices[3].x - vertices[0].x) * i / float(subdivide);
+            v0.y = vertices[0].y + (vertices[3].y - vertices[0].y) * i / float(subdivide);
+            v1.x = vertices[1].x + (vertices[2].x - vertices[1].x) * i / float(subdivide);
+            v1.y = vertices[1].y + (vertices[2].y - vertices[1].y) * i / float(subdivide);
+            v2.x = vertices[1].x + (vertices[2].x - vertices[1].x) * (i + 1) / float(subdivide);
+            v2.y = vertices[1].y + (vertices[2].y - vertices[1].y) * (i + 1) / float(subdivide);
+            v3.x = vertices[0].x + (vertices[3].x - vertices[0].x) * (i + 1) / float(subdivide);
+            v3.y = vertices[0].y + (vertices[3].y - vertices[0].y) * (i + 1) / float(subdivide);
+            newVertices.push_back(v0);
+            newVertices.push_back(v1);
+            newVertices.push_back(v2);
+            newVertices.push_back(v3);
+            quadSurface.setVertices(newVertices);
+            m_quadSurfaces.push_back(quadSurface);
+
+            ofFbo fbo;
+            autoAllocateFbo(fbo, quadSurface.getVertices());
+            m_fboSources.push_back(fbo);
+        }
+    }
+    m_subdividedQuads = true;
+    m_surfacesLock = false;
+}
+
+void ofApp::resetQuadsToSavedConfig()
+{
+    if (m_quadSurfacesConfigBackup.size() == 0) return;  // no backup
+
+    m_surfacesLock = true;
+    m_quadSurfaces.clear();
+    m_fboSources.clear();
+    m_extendSource = false;
+    for (auto quadSurfaceBkp : m_quadSurfacesConfigBackup)
+    {
+        auto quadSurface = QuadSurface();
+        quadSurface.setVertices(quadSurfaceBkp.getVertices());
+        m_quadSurfaces.push_back(quadSurface);
+        
+        ofFbo fbo;
+        autoAllocateFbo(fbo, quadSurface.getVertices());
+        m_fboSources.push_back(fbo);
+    }
+    m_subdividedQuads = false;
+    m_surfacesLock = false;
+}
+
+void ofApp::autoAllocateFbo(ofFbo& fbo, std::vector<Vec3> quadVertices)
+{
+    unsigned int width = 400;
+    unsigned int height = 400;
+    fbo.allocate(width, height, GL_RGBA);
+}
+
+unsigned int ofApp::getCurrentSongPartIdx()
+{
+    unsigned int totalTickCount = m_tickCounter.getTickCount();
+
+    if (m_songEvents.size() == 0) return 0;
+
+    unsigned int currentSongPart = 0;
+    for (unsigned int i = 0; i < m_songEvents.size() - 1; i++)
+    {
+        if (totalTickCount < m_songEvents[i + 1].tick * m_ticksPerBeat)
+        {
+            break;
+        }
+        currentSongPart = i + 1;
+    }
+    return currentSongPart;
 }

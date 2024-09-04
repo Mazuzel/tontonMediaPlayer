@@ -1,8 +1,16 @@
 #pragma once
 
+struct ClipInfo {
+    std::string name;
+    unsigned int index;
+    unsigned int tickStart;
+    unsigned int tickEnd;
+};
+
 struct songEvent {
     long tick; // duration of the part, in terms of tick count
     string programName;
     float bpm;
-    string shader;
+    std::string shader;
+    std::vector<ClipInfo> clips;
 };

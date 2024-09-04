@@ -8,6 +8,7 @@
 
 #include "shadersSource.h"
 #include "videoClipSource.h"
+#include "videoMultiClipSource.h"
 #include "dnnSource.h"
 #include "QuadSurface.h"
 #include "Vec2.h"
@@ -34,6 +35,19 @@ struct MidiCommand {
     bool complete = true;
     bool consumed = false;
 };
+
+unsigned int getFirstOccurenceIndex(std::vector<std::string> vec, std::string target)
+{
+    unsigned int index = -1;
+    for (int i = 0; i < vec.size(); i++) {
+        if (vec[i] == target) {
+            index = i;
+            break;
+        }
+    }
+    return index;
+}
+
 
 class ofApp : public ofBaseApp, public ofxMidiListener {
 
@@ -70,12 +84,16 @@ private:
     void loadSetlist();
     void loadSong();
     double getCurrentSongTimeMs();
+    unsigned int getCurrentSongPartIdx();
     void startVideoPlayback();
     void stopVideoPlayback();
     void addSurface();
     void extendSource(bool& event);
+    void subdivideVerticaly();
+    void resetQuadsToSavedConfig();
+    void autoAllocateFbo(ofFbo& fbo, std::vector<Vec3> quadVertices);
     ofVec2f translateMouseCoordToMappingFbo(ofVec2f mouse);
-    ofVec2f translateMappingFboCoordToScreen(ofVec2f mouse);
+    ofVec2f translateMappingFboCoordToScreen(ofVec2f fboCoord);
     ofxMidiIn midiIn;
     
     // song structure and events
@@ -84,10 +102,14 @@ private:
     // internal video handlers
     VideoClipSource m_videoClipSource;
     std::vector<QuadSurface> m_quadSurfaces;
+    std::vector<QuadSurface> m_quadSurfacesConfigBackup;
     std::vector<ofFbo> m_fboSources;  // fbo per quad for classic mode
     ofFbo m_extendedFboSource;  // unique fbo for extended mode
     ofFbo m_fboMapping;
     bool m_videoLoaded;
+    
+    VideoMultiClipSource m_videoMultiClipSource;
+    std::vector<std::string> m_videoClipFiles;
     
     // internal shaders handlers
     ShadersSource m_shadersSource;
@@ -138,12 +160,18 @@ private:
     
     // control center GUI
     ofxPanel m_gui;
+    ofxFloatSlider m_latencySlider;
     ofxToggle m_toggleDnnButton;
     ofxButton m_addSurfaceButton;
     ofxToggle m_extendSource;
     ofxToggle m_showTvFrame;
+    ofxButton m_subdivideVerticaly;
     
     bool m_surfacesLock = false;
     
     ofImage m_tvFrame;
+    
+    bool m_subdividedQuads;  // keep this information in memory to avoid overwritting quad config file
+    
+    bool m_allowDnn = false;
 };
