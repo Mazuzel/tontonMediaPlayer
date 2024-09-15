@@ -174,4 +174,6 @@ private:
     bool m_subdividedQuads;  // keep this information in memory to avoid overwritting quad config file
     
     bool m_allowDnn = false;
+    
+    int m_previousSongPartIdx = 0;
 };

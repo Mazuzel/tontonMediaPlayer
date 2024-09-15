@@ -13,4 +13,5 @@ struct songEvent {
     float bpm;
     std::string shader;
     std::vector<ClipInfo> clips;
+    bool extendDisplay = false;
 };

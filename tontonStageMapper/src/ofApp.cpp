@@ -72,6 +72,11 @@ void ofApp::update(){
     if (m_surfacesLock) return;  // avoid updating surfaces and fbos during initialization
     
     unsigned int currentSongPartIdx = getCurrentSongPartIdx();
+    if (currentSongPartIdx != m_previousSongPartIdx) {
+        // update extend source parameter
+        m_extendSource = m_songEvents[currentSongPartIdx].extendDisplay;
+        m_previousSongPartIdx = currentSongPartIdx;
+    }
     unsigned int currentTick = int(m_tickCounter.getTickCount() / m_ticksPerBeat);
     
     if (m_allowDnn && m_toggleDnnButton)
@@ -128,8 +133,6 @@ void ofApp::update(){
     
     if (m_videoLoaded && m_isPlaying)
     {
-        //float currentSongTimeMs = getCurrentSongTimeMs();
-        //m_videoClipSource.update(m_videoResync, currentSongTimeMs, m_measuredVideoDelayMs);
         m_videoClipSource.update(true, getCurrentSongTimeMs(), m_measuredVideoDelayMs);
     }
     
@@ -148,6 +151,11 @@ void ofApp::update(){
 
     for (uint32_t i = 0; i < fbosToDrawIn.size(); i++)
     {
+        unsigned int drawingWidth = fbosToDrawIn[i].getWidth();
+        if (m_extendSource == false && m_showTvFrame == true)
+        {
+            drawingWidth = round(0.8 * drawingWidth);
+        }
         fbosToDrawIn[i].begin();
         ofClear(0);
         ofSetColor(255);
@@ -158,18 +166,18 @@ void ofApp::update(){
         }
         if (m_allowDnn && m_toggleDnnButton)
         {
-            m_dnnSource.draw(fbosToDrawIn[i].getWidth(), fbosToDrawIn[i].getHeight());
+            m_dnnSource.draw(drawingWidth, fbosToDrawIn[i].getHeight());
         }
         else if (m_isPlaying)
         {
             if (m_videoLoaded)
             {
-                m_videoClipSource.draw(fbosToDrawIn[i].getWidth(), fbosToDrawIn[i].getHeight());
+                m_videoClipSource.draw(drawingWidth, fbosToDrawIn[i].getHeight());
             }
 
             if (m_songEvents.size() > 0 && m_songEvents[currentSongPartIdx].clips.size() > 0)
             {
-                int clipListIndex = (i + int(m_tickCounter.getTickCount()/(24 * 6))) % m_songEvents[currentSongPartIdx].clips.size();
+                int clipListIndex = ((i + 3) * 7 + 4) % m_songEvents[currentSongPartIdx].clips.size();
                 int clipIndex = m_songEvents[currentSongPartIdx].clips[clipListIndex].index;
                 unsigned int tickStart = m_songEvents[currentSongPartIdx].clips[clipListIndex].tickStart;
                 unsigned int tickEnd = m_songEvents[currentSongPartIdx].clips[clipListIndex].tickEnd;
@@ -177,9 +185,20 @@ void ofApp::update(){
                 {
                     m_videoMultiClipSource.draw(clipIndex, fbosToDrawIn[i].getWidth(), fbosToDrawIn[i].getHeight());
                 }
+                else{
+                    m_defaultShader.begin();
+                    m_defaultShader.setUniform1f("time", ofGetElapsedTimef() * (1 + 0.001 * i) + i * 7);
+                    m_defaultShader.setUniform1f("bpm", 60.0);
+                    m_defaultShader.setUniform2f("resolution", fbosToDrawIn[i].getWidth(), fbosToDrawIn[i].getHeight());
+                    m_defaultShader.setUniform1i("screenId", i);
+                    ofSetColor(255, 128, 200);
+                    ofDrawRectangle(0, 0, drawingWidth, fbosToDrawIn[i].getHeight());
+                    ofSetColor(255);
+                    m_defaultShader.end();
+                }
             }
             // TODO 24 tick per beat for tonton media player, tmp way to pass info
-            m_shadersSource.draw(fbosToDrawIn[i].getWidth(), fbosToDrawIn[i].getHeight(), currentTick, getCurrentSongTimeMs() / 1000.0, i);
+            m_shadersSource.draw(drawingWidth, fbosToDrawIn[i].getHeight(), currentTick, getCurrentSongTimeMs() / 1000.0, i);
             
         }
         else if (m_isDefaultShaderLoaded)
@@ -188,6 +207,7 @@ void ofApp::update(){
             m_defaultShader.setUniform1f("time", ofGetElapsedTimef());
             m_defaultShader.setUniform1f("bpm", 60.0);
             m_defaultShader.setUniform2f("resolution", fbosToDrawIn[i].getWidth(), fbosToDrawIn[i].getHeight());
+            m_defaultShader.setUniform1i("screenId", i);
             ofDrawRectangle(0, 0, fbosToDrawIn[i].getWidth(), fbosToDrawIn[i].getHeight());
             m_defaultShader.end();
         }
@@ -528,6 +548,7 @@ void ofApp::loadSong()
                 }
                 settings.popTag();
             }
+            e.extendDisplay = settings.getValue("extend_display", 0) == 1;
             m_songEvents.push_back(e);
             settings.popTag();
         }
@@ -546,6 +567,7 @@ void ofApp::loadSong()
         string clipsRootDir = m_songsRootDir + songName + "/export/clips/";
         m_videoMultiClipSource.loadVideos(clipsRootDir, m_videoClipFiles);
     }
+    m_previousSongPartIdx = 0;
 }
 
 bool isCommandConsumed(MidiCommand cmd)
@@ -830,6 +852,7 @@ void ofApp::startVideoPlayback()
     float videoStartTime = getCurrentSongTimeMs() / 1000.0;
     m_videoClipSource.playVideo(videoStartTime);
     m_videoMultiClipSource.playVideos();
+    m_extendSource = m_songEvents[getCurrentSongPartIdx()].extendDisplay;
     // m_isPlaying = true;
 }
 
@@ -876,10 +899,15 @@ void ofApp::extendSource(bool& event)
     // compute automatically texture coordinates that will match screen disposition
     
     if (event == false){
+        float texCoordX1 = 1.0f;
+        if (m_showTvFrame) {
+            // in this case we need to crop slightly at the right because of the tv controls
+            texCoordX1 = 0.9f;
+        }
         std::vector<Vec2> texCoords;
         texCoords.push_back(Vec2(0.0f, 0.0f));
-        texCoords.push_back(Vec2(1.0f, 0.0f));
-        texCoords.push_back(Vec2(1.0f, 1.0f));
+        texCoords.push_back(Vec2(texCoordX1, 0.0f));
+        texCoords.push_back(Vec2(texCoordX1, 1.0f));
         texCoords.push_back(Vec2(0.0f, 1.0f));
         for (int i = 0; i < m_quadSurfaces.size(); i++)
         {
@@ -1047,7 +1075,8 @@ unsigned int ofApp::getCurrentSongPartIdx()
     unsigned int currentSongPart = 0;
     for (unsigned int i = 0; i < m_songEvents.size() - 1; i++)
     {
-        if (totalTickCount < m_songEvents[i + 1].tick * m_ticksPerBeat)
+        int ticksLatencyComp = round(- m_latencySlider / 1000.0 * m_ticksPerBeat * m_songEvents[i].bpm / 60.0);
+        if (totalTickCount < m_songEvents[i + 1].tick * m_ticksPerBeat + ticksLatencyComp)
         {
             break;
         }

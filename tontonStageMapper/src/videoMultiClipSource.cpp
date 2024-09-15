@@ -27,6 +27,7 @@ void VideoMultiClipSource::loadVideos(std::string videoDirectory, std::vector<st
         string videoFullPath = videoDirectory + videoFiles[i];
         m_videoPlayers[i].load(videoFullPath);
         m_videoPlayers[i].setVolume(0);
+        m_videoPlayers[i].setLoopState(OF_LOOP_NORMAL);
         m_videoNames.push_back(videoFiles[i]);
     }
 }
@@ -35,6 +36,8 @@ void VideoMultiClipSource::playVideos() {
     for (unsigned int i = 0; i < m_videoPlayers.size(); i++)
     {
         m_videoPlayers[i].play();
+        float posPct = i / float(m_videoPlayers.size());
+        m_videoPlayers[i].setPosition(posPct);  // different startup times
     }
     m_isPlaying = true;
 }
