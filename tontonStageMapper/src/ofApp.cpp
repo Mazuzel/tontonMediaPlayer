@@ -76,6 +76,9 @@ void ofApp::update(){
         // update extend source parameter
         m_extendSource = m_songEvents[currentSongPartIdx].extendDisplay;
         m_previousSongPartIdx = currentSongPartIdx;
+        
+        // reset video clips
+        m_videoMultiClipSource.playVideos();
     }
     unsigned int currentTick = int(m_tickCounter.getTickCount() / m_ticksPerBeat);
     
@@ -177,13 +180,13 @@ void ofApp::update(){
 
             if (m_songEvents.size() > 0 && m_songEvents[currentSongPartIdx].clips.size() > 0)
             {
-                int clipListIndex = ((i + 3) * 7 + 4) % m_songEvents[currentSongPartIdx].clips.size();
+                int clipListIndex = (i + 3) % m_songEvents[currentSongPartIdx].clips.size();
                 int clipIndex = m_songEvents[currentSongPartIdx].clips[clipListIndex].index;
                 unsigned int tickStart = m_songEvents[currentSongPartIdx].clips[clipListIndex].tickStart;
                 unsigned int tickEnd = m_songEvents[currentSongPartIdx].clips[clipListIndex].tickEnd;
                 if (clipIndex >= 0 && currentTick >= tickStart && currentTick < tickEnd)
                 {
-                    m_videoMultiClipSource.draw(clipIndex, fbosToDrawIn[i].getWidth(), fbosToDrawIn[i].getHeight());
+                    m_videoMultiClipSource.draw(clipIndex, drawingWidth, fbosToDrawIn[i].getHeight());
                 }
                 else{
                     m_defaultShader.begin();
@@ -208,7 +211,7 @@ void ofApp::update(){
             m_defaultShader.setUniform1f("bpm", 60.0);
             m_defaultShader.setUniform2f("resolution", fbosToDrawIn[i].getWidth(), fbosToDrawIn[i].getHeight());
             m_defaultShader.setUniform1i("screenId", i);
-            ofDrawRectangle(0, 0, fbosToDrawIn[i].getWidth(), fbosToDrawIn[i].getHeight());
+            ofDrawRectangle(0, 0, drawingWidth, fbosToDrawIn[i].getHeight());
             m_defaultShader.end();
         }
         
@@ -543,6 +546,7 @@ void ofApp::loadSong()
                         clipInfo.tickStart = settings.getValue("display_start", (int)(e.tick));
                         clipInfo.tickEnd = settings.getValue("display_end", (int)(e.tick + 1000));
                     }
+                    clipInfo.loop = settings.getValue("loop", 1) == 1;
                     e.clips.push_back(clipInfo);
                     settings.popTag();
                 }
@@ -852,7 +856,12 @@ void ofApp::startVideoPlayback()
     float videoStartTime = getCurrentSongTimeMs() / 1000.0;
     m_videoClipSource.playVideo(videoStartTime);
     m_videoMultiClipSource.playVideos();
-    m_extendSource = m_songEvents[getCurrentSongPartIdx()].extendDisplay;
+    m_extendSource = false;
+    int currentSongPartIdx = getCurrentSongPartIdx();
+    if (currentSongPartIdx >= 0 && currentSongPartIdx < m_songEvents.size())
+    {
+        m_extendSource = m_songEvents[getCurrentSongPartIdx()].extendDisplay;
+    }
     // m_isPlaying = true;
 }
 

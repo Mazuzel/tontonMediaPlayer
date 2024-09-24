@@ -34,6 +34,9 @@
 		"8D410BB1-D2EF-4F1B-812C-8A87D9F961DF" /* Helpers.cpp in Sources */ = {isa = PBXBuildFile; fileRef = "FC2504CA-BE6F-46CC-931F-5757C937802A" /* Helpers.cpp */; };
 		"8D470CD7-BC61-417E-8015-34B55AE29B38" /* ofxTensorFlow2Utils.cpp in Sources */ = {isa = PBXBuildFile; fileRef = "0A63B074-5801-4C49-9E78-03569E04579C" /* ofxTensorFlow2Utils.cpp */; };
 		"8E6C5FDD-1960-47C4-9091-96623A0E2E0A" /* ofxMidiTimecode.cpp in Sources */ = {isa = PBXBuildFile; fileRef = "51F1BC95-3BDF-48D5-9712-9D52B7D7BF63" /* ofxMidiTimecode.cpp */; };
+		9A0AA72A2CA1C023002A0782 /* imageSequence.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 9A0AA7292CA1C023002A0782 /* imageSequence.cpp */; };
+		9A0AA72D2CA1C275002A0782 /* videoClip.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 9A0AA72C2CA1C275002A0782 /* videoClip.cpp */; };
+		9A0AA7302CA1C353002A0782 /* clip.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 9A0AA72F2CA1C353002A0782 /* clip.cpp */; };
 		9A234B612C6E4A770026C3B9 /* dnnSource.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 9A234B5F2C6E4A770026C3B9 /* dnnSource.cpp */; };
 		9A2ABAAC2C86D69800634A56 /* videoMultiClipSource.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 9A2ABAAA2C86D69800634A56 /* videoMultiClipSource.cpp */; };
 		9AE171BE2C5294D5000714DE /* shadersSource.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 9AE171BA2C5294D5000714DE /* shadersSource.cpp */; };
@@ -528,6 +531,12 @@
 		"99AD1D3E-66D9-4EA8-A371-A7590053403B" /* all_indices.h */ = {isa = PBXFileReference; explicitFileType = sourcecode.c.h; fileEncoding = 4; name = all_indices.h; path = ../../../addons/ofxOpenCv/libs/opencv/include/opencv2/flann/all_indices.h; sourceTree = SOURCE_ROOT; };
 		"99B2C953-6E74-49BA-A66D-8FFAD1CF4C7B" /* limits.hpp */ = {isa = PBXFileReference; explicitFileType = sourcecode.c.h; fileEncoding = 4; name = limits.hpp; path = ../../../addons/ofxOpenCv/libs/opencv/include/opencv2/core/cuda/limits.hpp; sourceTree = SOURCE_ROOT; };
 		"99F1C6AB-E0B0-40A5-AAA6-D39E3AC72E84" /* datatype.h */ = {isa = PBXFileReference; explicitFileType = sourcecode.c.h; fileEncoding = 4; name = datatype.h; path = ../../../addons/ofxTensorFlow2/libs/cppflow/include/cppflow/datatype.h; sourceTree = SOURCE_ROOT; };
+		9A0AA7282CA1C023002A0782 /* imageSequence.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = imageSequence.h; sourceTree = "<group>"; };
+		9A0AA7292CA1C023002A0782 /* imageSequence.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = imageSequence.cpp; sourceTree = "<group>"; };
+		9A0AA72B2CA1C275002A0782 /* videoClip.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = videoClip.h; sourceTree = "<group>"; };
+		9A0AA72C2CA1C275002A0782 /* videoClip.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = videoClip.cpp; sourceTree = "<group>"; };
+		9A0AA72E2CA1C353002A0782 /* clip.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = clip.h; sourceTree = "<group>"; };
+		9A0AA72F2CA1C353002A0782 /* clip.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = clip.cpp; sourceTree = "<group>"; };
 		9A234B5F2C6E4A770026C3B9 /* dnnSource.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = dnnSource.cpp; sourceTree = "<group>"; };
 		9A234B602C6E4A770026C3B9 /* dnnSource.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = dnnSource.h; sourceTree = "<group>"; };
 		9A2ABAAA2C86D69800634A56 /* videoMultiClipSource.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = videoMultiClipSource.cpp; sourceTree = "<group>"; };
@@ -2432,6 +2441,12 @@
 		E4B69E1C0A3A1BDC003C02F2 /* src */ = {
 			isa = PBXGroup;
 			children = (
+				9A0AA72F2CA1C353002A0782 /* clip.cpp */,
+				9A0AA72E2CA1C353002A0782 /* clip.h */,
+				9A0AA72C2CA1C275002A0782 /* videoClip.cpp */,
+				9A0AA72B2CA1C275002A0782 /* videoClip.h */,
+				9A0AA7292CA1C023002A0782 /* imageSequence.cpp */,
+				9A0AA7282CA1C023002A0782 /* imageSequence.h */,
 				9A2ABAAA2C86D69800634A56 /* videoMultiClipSource.cpp */,
 				9A2ABAAB2C86D69800634A56 /* videoMultiClipSource.h */,
 				9A234B5F2C6E4A770026C3B9 /* dnnSource.cpp */,
@@ -2847,7 +2862,9 @@
 				E4B69E200A3A1BDC003C02F2 /* main.cpp in Sources */,
 				9AE171D22C529572000714DE /* Vec3.cpp in Sources */,
 				9AE171BE2C5294D5000714DE /* shadersSource.cpp in Sources */,
+				9A0AA72D2CA1C275002A0782 /* videoClip.cpp in Sources */,
 				E4B69E210A3A1BDC003C02F2 /* ofApp.cpp in Sources */,
+				9A0AA7302CA1C353002A0782 /* clip.cpp in Sources */,
 				9AE171D12C529572000714DE /* Vec2.cpp in Sources */,
 				"AE0EE1E3-0096-4BC1-B20C-CE7A9E65BCD5" /* ofxCvColorImage.cpp in Sources */,
 				"A39593F2-AADF-4122-884B-35E50D0AFDF4" /* ofxCvContourFinder.cpp in Sources */,
@@ -2872,6 +2889,7 @@
 				"AE58816E-004A-4D95-B860-E8B460B88465" /* Wrappers.cpp in Sources */,
 				"3CB3400C-82F2-4775-9803-38BD6DC9D653" /* ofxBaseGui.cpp in Sources */,
 				"BAFF2581-3EA4-4C20-94DD-56700620C810" /* ofxButton.cpp in Sources */,
+				9A0AA72A2CA1C023002A0782 /* imageSequence.cpp in Sources */,
 				9AE171CB2C529539000714DE /* color.cpp in Sources */,
 				"F7110784-C01E-4A5D-BAB9-346E335D8CE1" /* ofxColorPicker.cpp in Sources */,
 				"C5DC7CC7-CE34-46E9-9E75-F1B10EB484E2" /* ofxGuiGroup.cpp in Sources */,
