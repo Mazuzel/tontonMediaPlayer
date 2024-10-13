@@ -15,4 +15,6 @@ struct songEvent {
     std::string shader;
     std::vector<ClipInfo> clips;
     bool extendDisplay = false;
+    unsigned int reaffectScreenEvery = 8;
+    bool sameClipOnAllScreens = false;
 };

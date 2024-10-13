@@ -180,7 +180,13 @@ void ofApp::update(){
 
             if (m_songEvents.size() > 0 && m_songEvents[currentSongPartIdx].clips.size() > 0)
             {
-                int clipListIndex = (i + 3) % m_songEvents[currentSongPartIdx].clips.size();
+                int reaffect = m_songEvents[currentSongPartIdx].reaffectScreenEvery;
+                if (reaffect <= 0) reaffect = 0;
+                
+                int screenIdx = 0;
+                if (!m_songEvents[currentSongPartIdx].sameClipOnAllScreens) screenIdx = i;
+
+                int clipListIndex = (int)((screenIdx + currentTick) / reaffect) % m_songEvents[currentSongPartIdx].clips.size();
                 int clipIndex = m_songEvents[currentSongPartIdx].clips[clipListIndex].index;
                 unsigned int tickStart = m_songEvents[currentSongPartIdx].clips[clipListIndex].tickStart;
                 unsigned int tickEnd = m_songEvents[currentSongPartIdx].clips[clipListIndex].tickEnd;
@@ -551,6 +557,14 @@ void ofApp::loadSong()
                     settings.popTag();
                 }
                 settings.popTag();
+            }
+            if (settings.tagExists("reaffect_screen_every"))
+            {
+                e.reaffectScreenEvery = settings.getValue("reaffect_screen_every", 0);
+            }
+            if (settings.tagExists("same_clip_on_all_screens"))
+            {
+                e.sameClipOnAllScreens = settings.getValue("same_clip_on_all_screens", 0) == 1;
             }
             e.extendDisplay = settings.getValue("extend_display", 0) == 1;
             m_songEvents.push_back(e);
@@ -961,7 +975,7 @@ void ofApp::extendSource(bool& event)
         y0 = (y0 - minY) / (maxY - minY); // * m_extendedFboSource.getHeight();
         y1 = (y1 - minY) / (maxY - minY); // * m_extendedFboSource.getHeight();
         
-        double marginRetrieved = 0.01;
+        double marginRetrieved = 0.0;
         x0 = max(0.0, x0 - marginRetrieved);
         x1 = min(1.0, x1 + marginRetrieved);
         y0 = max(0.0, y0 - marginRetrieved);
