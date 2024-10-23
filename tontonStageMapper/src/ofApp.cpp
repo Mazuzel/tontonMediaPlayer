@@ -24,6 +24,7 @@ void ofApp::setup(){
         auto& ref = m_fboSources.emplace_back();
         autoAllocateFbo(ref, m_quadSurfaces[i].getVertices());
     }
+    computeTexturePickers();
     m_fboMapping.allocate(1920, 1080, GL_RGBA);
     m_extendedFboSource.at(0).allocate(1920, 1080, GL_RGBA);
     m_extendedFboSource.at(1).allocate(1920, 1080, GL_RGBA);
@@ -50,15 +51,12 @@ void ofApp::setup(){
     
     // GUI
     m_addSurfaceButton.addListener(this, &ofApp::addSurface);
-    m_extendSource.addListener(this, &ofApp::extendSource);
-    m_subdivideVerticaly.addListener(this, &ofApp::subdivideVerticaly);
     m_gui.setup(); // most of the time you don't need a name
     m_gui.add(m_latencySlider.setup("latency", 50, 0, 300));
     if (m_allowDnn) m_gui.add(m_toggleDnnButton.setup("pix2pix", false));
     m_gui.add(m_extendSource.setup("extend source", false));
     m_gui.add(m_showTvFrame.setup("show TV frame", false));
     m_gui.add(m_addSurfaceButton.setup("add surface"));
-    m_gui.add(m_subdivideVerticaly.setup("vertical split"));
     m_gui.disableHeader();
     m_gui.setPosition(10, 45);
     m_gui.setDefaultWidth(SCENO_VIEW_X - 20);
@@ -181,29 +179,6 @@ void ofApp::update(){
         target.end();
         m_fboSources[i].swap();
     }
-
-//    for (uint32_t i = startIndex; i < endIndex; i++)
-//    {
-//
-//        fbo.begin();
-//        if (m_extendSource == false)
-//        {
-//            m_tvFrameShader.begin();
-//            m_tvFrameShader.setUniform1f("time", ofGetElapsedTimef());
-//            //m_tvFrameShader.setUniform1f("bpm", m_songEvents[currentSongPartIdx].bpm);
-//            m_tvFrameShader.setUniform2f("resolution", fbo.getWidth(), fbo.getHeight());
-//            m_tvFrameShader.setUniform1i("screenId", i);
-//            m_tvFrameShader.setUniformTexture("texture0", source.getTexture(), 1 );
-//            source.draw(0, 0, fbo.getWidth(), fbo.getHeight());
-//            m_tvFrameShader.end();
-//        }
-//        fbo.end();
-//        
-//        if (i >= 0) m_fboSources[i].swap();
-//        else m_extendedFboSource.swap();
-//        }
-//
-//    }
 }
 
 void ofApp::drawInScreen(int screenId, ofFbo& fbo, int currentSongPartIdx, int currentTick)
@@ -274,8 +249,12 @@ void ofApp::drawInScreen(int screenId, ofFbo& fbo, int currentSongPartIdx, int c
     fbo.end();
 }
 
-void ofApp::drawExtendedScreen()
+void ofApp::computeTexturePickers()
 {
+    m_surfacesLock = true;
+
+    m_texturePickers.clear();
+
     int minX = m_fboMapping.getWidth();
     int minY = m_fboMapping.getHeight();
     int maxX = 0;
@@ -297,7 +276,7 @@ void ofApp::drawExtendedScreen()
     for (int i = 0; i < m_quadSurfaces.size(); i++)
     {
         // compute normalized tex coords
-
+        
         vector<Vec3> vertices = m_quadSurfaces[i].getVertices();
         float x0 = 0.5f * (vertices[0].x + vertices[3].x);
         float x1 = 0.5f * (vertices[1].x + vertices[2].x);
@@ -316,8 +295,8 @@ void ofApp::drawExtendedScreen()
         y1 = min(1.0f, y1);
         
         // dummy inverse perspective transform (replace texture with normalized vertex, and vice versa)
-        QuadSurface quadSurface;
-        quadSurface.setup(
+        auto& ref = m_texturePickers.emplace_back();
+        ref.setup(
             Vec3(0, 0, 0),
             Vec3(m_fboSources[i].getTarget().getWidth(), 0, 0),
             Vec3(m_fboSources[i].getTarget().getWidth(), m_fboSources[i].getTarget().getHeight(), 0),
@@ -327,9 +306,17 @@ void ofApp::drawExtendedScreen()
             Vec2((vertices[2].x - minX) / (maxX - minX) , (vertices[2].y - minY) / (maxY - minY)),
             Vec2((vertices[3].x - minX) / (maxX - minX) , (vertices[3].y - minY) / (maxY - minY))
         );
-        
+    }
+    m_surfacesLock = false;
+}
+
+void ofApp::drawExtendedScreen()
+{
+    // now, compute automated crops
+    for (int i = 0; i < m_texturePickers.size(); i++)
+    {
         m_fboSources[i].getTarget().begin();
-        quadSurface.draw(m_extendedFboSource.getSource().getTexture());
+        m_texturePickers[i].draw(m_extendedFboSource.getSource().getTexture());
         m_fboSources[i].getTarget().end();
         m_fboSources[i].swap();
     }
@@ -346,19 +333,12 @@ void ofApp::draw(){
     ofClear(0);
 
     m_fboMapping.begin();
-    ofClear(50, 200, 20, 255);
+    ofClear(0);
     ofSetColor(255);
 
     for (int i = 0; i < m_quadSurfaces.size(); i++)
     {
-//        if (m_extendSource)
-//        {
-//            m_quadSurfaces[i].draw(m_extendedFboSource.getSource().getTexture());
-//        }
-//        else
-//        {
-            m_quadSurfaces[i].draw(m_fboSources[i].getSource().getTexture());
-//        }
+        m_quadSurfaces[i].draw(m_fboSources[i].getSource().getTexture());
         
         if (m_showTvFrame)
         {
@@ -775,11 +755,6 @@ void ofApp::keyPressed(int key){
                 // save before exiting mapping mode
                 saveMappingNodes();
             }
-            else if (m_subdividedQuads)
-            {
-                // reset to stored config before entering mapping mode (revert subdivision)
-                resetQuadsToSavedConfig();
-            }
             m_setupMappingMode = !m_setupMappingMode;
             break;
         case 'f':
@@ -905,6 +880,9 @@ void ofApp::mouseReleased(int x, int y, int button){
     m_quadMovedIdx = -1;
     m_quadMovedVertexIdx = -1;
     m_movedQuadVertices.clear();
+    m_surfacesLock = true;
+    computeTexturePickers();
+    m_surfacesLock = false;
 }
 
 //--------------------------------------------------------------
@@ -1010,90 +988,9 @@ void ofApp::addSurface()
     m_quadSurfaces.push_back(quadSurface);
     auto& ref = m_fboSources.emplace_back();
     autoAllocateFbo(ref, quadSurface.getVertices());
+    computeTexturePickers();
     
     m_surfacesLock = false;
-}
-
-//--------------------------------------------------------------
-void ofApp::extendSource(bool& event)
-{
-    return;
-    m_surfacesLock = true;
-
-    // compute automatically texture coordinates that will match screen disposition
-    
-    if (event == false){
-        float texCoordX1 = 1.0f;
-        //if (m_showTvFrame) {
-            // in this case we need to crop slightly at the right because of the tv controls
-            //texCoordX1 = 0.9f;
-        //}
-        std::vector<Vec2> texCoords;
-        texCoords.push_back(Vec2(0.0f, 0.0f));
-        texCoords.push_back(Vec2(texCoordX1, 0.0f));
-        texCoords.push_back(Vec2(texCoordX1, 1.0f));
-        texCoords.push_back(Vec2(0.0f, 1.0f));
-        for (int i = 0; i < m_quadSurfaces.size(); i++)
-        {
-            m_quadSurfaces[i].setTexCoords(texCoords);
-        }
-        m_surfacesLock = false;
-        return;
-    }
-    
-    // find enclosing rectangle
-    int minX = m_fboMapping.getWidth();
-    int minY = m_fboMapping.getHeight();
-    int maxX = 0;
-    int maxY = 0;
-    
-    for (auto surface : m_quadSurfaces)
-    {
-        vector<Vec3> vertices = surface.getVertices();
-        for (auto vertice : vertices)
-        {
-            if (vertice.x < minX) minX = vertice.x;
-            if (vertice.x > maxX) maxX = vertice.x;
-            if (vertice.y < minY) minY = vertice.y;
-            if (vertice.y > maxY) maxY = vertice.y;
-        }
-    }
-    
-    // now, compute automated crops
-    for (int i = 0; i < m_quadSurfaces.size(); i++)
-    {
-        // compute normalized tex coords
-
-        vector<Vec3> vertices = m_quadSurfaces[i].getVertices();
-        float x0 = 0.5 * (vertices[0].x + vertices[3].x);
-        float x1 = 0.5 * (vertices[1].x + vertices[2].x);
-        float y0 = 0.5 * (vertices[0].y + vertices[1].y);
-        float y1 = 0.5 * (vertices[2].y + vertices[3].y);
-        
-        x0 = (x0 - minX) / (maxX - minX); // * m_extendedFboSource.getWidth();
-        x1 = (x1 - minX) / (maxX - minX); // * m_extendedFboSource.getWidth();
-        
-        y0 = (y0 - minY) / (maxY - minY); // * m_extendedFboSource.getHeight();
-        y1 = (y1 - minY) / (maxY - minY); // * m_extendedFboSource.getHeight();
-        
-        double marginRetrieved = 0.0;
-        x0 = max(0.0, x0 - marginRetrieved);
-        x1 = min(1.0, x1 + marginRetrieved);
-        y0 = max(0.0, y0 - marginRetrieved);
-        y1 = min(1.0, y1 + marginRetrieved);
-                
-        std::vector<Vec2> texCoords;
-        texCoords.push_back(Vec2(x0, y0));
-        texCoords.push_back(Vec2(x1, y0));
-        texCoords.push_back(Vec2(x1, y1));
-        texCoords.push_back(Vec2(x0, y1));
-        m_quadSurfaces[i].setTexCoords(texCoords);
-    }
-    
-    // todo join crops to avoid lost data
-    
-    m_surfacesLock = false;
-    return;
 }
 
 ofVec2f ofApp::translateMouseCoordToMappingFbo(ofVec2f mouse)
@@ -1115,70 +1012,6 @@ ofVec2f ofApp::translateMappingFboCoordToScreen(ofVec2f fboCoord)
     float xQuadInScreen = fboCoord.x * (ofGetWidth() - SCENO_VIEW_X) / m_fboMapping.getWidth() + SCENO_VIEW_X;
     float yquadInScreen = fboCoord.y * (ofGetHeight() - SCENO_VIEW_Y) / m_fboMapping.getHeight() + SCENO_VIEW_Y;
     return ofVec2f(xQuadInScreen, yquadInScreen);
-}
-
-void ofApp::subdivideVerticaly()
-{
-    if (m_subdividedQuads) return;  // already applied
-
-    m_surfacesLock = true;
-    m_quadSurfacesConfigBackup = m_quadSurfaces;
-    m_quadSurfaces.clear();
-    m_fboSources.clear();
-    m_extendSource = false;
-    int subdivide = 2;
-    for (auto quadSurface : m_quadSurfacesConfigBackup)
-    {
-        vector<Vec3> vertices = quadSurface.getVertices();
-        // std::vector<Vec2> texCoords = quadSurface.getTexCoords();
-
-        for (unsigned int i = 0; i < 2; i++)
-        {
-            auto quadSurface = QuadSurface();
-            vector<Vec3> newVertices;
-            Vec3 v0, v1, v2, v3;
-            v0.x = vertices[0].x + (vertices[3].x - vertices[0].x) * i / float(subdivide);
-            v0.y = vertices[0].y + (vertices[3].y - vertices[0].y) * i / float(subdivide);
-            v1.x = vertices[1].x + (vertices[2].x - vertices[1].x) * i / float(subdivide);
-            v1.y = vertices[1].y + (vertices[2].y - vertices[1].y) * i / float(subdivide);
-            v2.x = vertices[1].x + (vertices[2].x - vertices[1].x) * (i + 1) / float(subdivide);
-            v2.y = vertices[1].y + (vertices[2].y - vertices[1].y) * (i + 1) / float(subdivide);
-            v3.x = vertices[0].x + (vertices[3].x - vertices[0].x) * (i + 1) / float(subdivide);
-            v3.y = vertices[0].y + (vertices[3].y - vertices[0].y) * (i + 1) / float(subdivide);
-            newVertices.push_back(v0);
-            newVertices.push_back(v1);
-            newVertices.push_back(v2);
-            newVertices.push_back(v3);
-            quadSurface.setVertices(newVertices);
-            m_quadSurfaces.push_back(quadSurface);
-
-            auto& ref = m_fboSources.emplace_back();
-            autoAllocateFbo(ref, quadSurface.getVertices());
-        }
-    }
-    m_subdividedQuads = true;
-    m_surfacesLock = false;
-}
-
-void ofApp::resetQuadsToSavedConfig()
-{
-    if (m_quadSurfacesConfigBackup.size() == 0) return;  // no backup
-
-    m_surfacesLock = true;
-    m_quadSurfaces.clear();
-    m_fboSources.clear();
-    m_extendSource = false;
-    for (auto quadSurfaceBkp : m_quadSurfacesConfigBackup)
-    {
-        auto quadSurface = QuadSurface();
-        quadSurface.setVertices(quadSurfaceBkp.getVertices());
-        m_quadSurfaces.push_back(quadSurface);
-        
-        auto& ref = m_fboSources.emplace_back();
-        autoAllocateFbo(ref, quadSurface.getVertices());
-    }
-    m_subdividedQuads = false;
-    m_surfacesLock = false;
 }
 
 void ofApp::autoAllocateFbo(PingPong<ofFbo>& pfbo, std::vector<Vec3> quadVertices)
