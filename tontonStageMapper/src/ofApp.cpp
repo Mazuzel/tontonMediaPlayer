@@ -21,14 +21,15 @@ void ofApp::setup(){
     
     for (uint32_t i = 0; i < m_quadSurfaces.size(); i++)
     {
-        ofFbo fbo;
-        autoAllocateFbo(fbo, m_quadSurfaces[i].getVertices());
-        m_fboSources.push_back(fbo);
+        auto& ref = m_fboSources.emplace_back();
+        autoAllocateFbo(ref, m_quadSurfaces[i].getVertices());
     }
     m_fboMapping.allocate(1920, 1080, GL_RGBA);
-    m_extendedFboSource.allocate(1920, 1080, GL_RGBA);
+    m_extendedFboSource.at(0).allocate(1920, 1080, GL_RGBA);
+    m_extendedFboSource.at(1).allocate(1920, 1080, GL_RGBA);
     
-    m_isDefaultShaderLoaded = m_defaultShader.load("shaders/default.vert", "shaders/bad_tv.frag");
+    m_isDefaultShaderLoaded = m_defaultShader.load("shaders/default_150.vert", "shaders/bad_tv.frag");
+    m_tvFrameShader.load("shaders/default_150.vert", "shaders/cathodic.frag");
     ofLog() << "init default shader";
     
     ofSetFrameRate(m_videoRefreshRate);
@@ -55,7 +56,7 @@ void ofApp::setup(){
     m_gui.add(m_latencySlider.setup("latency", 50, 0, 300));
     if (m_allowDnn) m_gui.add(m_toggleDnnButton.setup("pix2pix", false));
     m_gui.add(m_extendSource.setup("extend source", false));
-    m_gui.add(m_showTvFrame.setup("show TV frame", true));
+    m_gui.add(m_showTvFrame.setup("show TV frame", false));
     m_gui.add(m_addSurfaceButton.setup("add surface"));
     m_gui.add(m_subdivideVerticaly.setup("vertical split"));
     m_gui.disableHeader();
@@ -138,105 +139,201 @@ void ofApp::update(){
     {
         m_videoClipSource.update(true, getCurrentSongTimeMs(), m_measuredVideoDelayMs);
     }
-    
+        
     // drawing into fbo
-    std::vector<ofFbo> fbosToDrawIn;
+    int startIndex = 0;
+    int endIndex = m_fboSources.size();
     if (m_extendSource)
     {
-        fbosToDrawIn.push_back(m_extendedFboSource);
-    }
-    else {
-        for (auto fbo : m_fboSources)
-        {
-            fbosToDrawIn.push_back(fbo);
-        }
-    }
-
-    for (uint32_t i = 0; i < fbosToDrawIn.size(); i++)
-    {
-        unsigned int drawingWidth = fbosToDrawIn[i].getWidth();
-        if (m_extendSource == false && m_showTvFrame == true)
-        {
-            drawingWidth = round(0.8 * drawingWidth);
-        }
-        fbosToDrawIn[i].begin();
-        ofClear(0);
-        ofSetColor(255);
-        if (m_setupMappingMode)
-        {
-            // on dessine un arriËre plan au cas o˘ il n'y ait pas de vidÈo
-            ofBackground(50);
-        }
-        if (m_allowDnn && m_toggleDnnButton)
-        {
-            m_dnnSource.draw(drawingWidth, fbosToDrawIn[i].getHeight());
-        }
-        else if (m_isPlaying)
-        {
-            if (m_videoLoaded)
-            {
-                m_videoClipSource.draw(drawingWidth, fbosToDrawIn[i].getHeight());
-            }
-
-            if (m_songEvents.size() > 0 && m_songEvents[currentSongPartIdx].clips.size() > 0)
-            {
-                int reaffect = m_songEvents[currentSongPartIdx].reaffectScreenEvery;
-                if (reaffect <= 0) reaffect = 0;
-                
-                int screenIdx = 0;
-                if (!m_songEvents[currentSongPartIdx].sameClipOnAllScreens) screenIdx = i;
-
-                int clipListIndex = (int)((screenIdx + currentTick) / reaffect) % m_songEvents[currentSongPartIdx].clips.size();
-                int clipIndex = m_songEvents[currentSongPartIdx].clips[clipListIndex].index;
-                unsigned int tickStart = m_songEvents[currentSongPartIdx].clips[clipListIndex].tickStart;
-                unsigned int tickEnd = m_songEvents[currentSongPartIdx].clips[clipListIndex].tickEnd;
-                if (clipIndex >= 0 && currentTick >= tickStart && currentTick < tickEnd)
-                {
-                    m_videoMultiClipSource.draw(clipIndex, drawingWidth, fbosToDrawIn[i].getHeight());
-                }
-                else{
-                    m_defaultShader.begin();
-                    m_defaultShader.setUniform1f("time", ofGetElapsedTimef() * (1 + 0.001 * i) + i * 7);
-                    m_defaultShader.setUniform1f("bpm", 60.0);
-                    m_defaultShader.setUniform2f("resolution", fbosToDrawIn[i].getWidth(), fbosToDrawIn[i].getHeight());
-                    m_defaultShader.setUniform1i("screenId", i);
-                    ofSetColor(255, 128, 200);
-                    ofDrawRectangle(0, 0, drawingWidth, fbosToDrawIn[i].getHeight());
-                    ofSetColor(255);
-                    m_defaultShader.end();
-                }
-            }
-            // TODO 24 tick per beat for tonton media player, tmp way to pass info
-            m_shadersSource.draw(drawingWidth, fbosToDrawIn[i].getHeight(), currentTick, getCurrentSongTimeMs() / 1000.0, i);
-            
-        }
-        else if (m_isDefaultShaderLoaded)
-        {
-            m_defaultShader.begin();
-            m_defaultShader.setUniform1f("time", ofGetElapsedTimef());
-            m_defaultShader.setUniform1f("bpm", 60.0);
-            m_defaultShader.setUniform2f("resolution", fbosToDrawIn[i].getWidth(), fbosToDrawIn[i].getHeight());
-            m_defaultShader.setUniform1i("screenId", i);
-            ofDrawRectangle(0, 0, drawingWidth, fbosToDrawIn[i].getHeight());
-            m_defaultShader.end();
-        }
-        
-//        ofSetColor(0, 0, 255);
-//        ofDrawBitmapString(to_string(i), 30, 30);
-//        ofSetColor(255);
-
-        fbosToDrawIn[i].end();
+        startIndex = -1;
+        endIndex = 0;
     }
     
-//    if (m_showTvFrame)
+    if (m_extendSource)
+    {
+        ofFbo& fbo = m_extendedFboSource.getTarget();
+        drawInScreen(0, fbo, currentSongPartIdx, currentTick);
+        m_extendedFboSource.swap();
+        drawExtendedScreen();
+    }
+    else
+    {
+        for (uint32_t i = 0; i < m_fboSources.size(); i++)
+        {
+            ofFbo& fbo = m_fboSources[i].getTarget();
+            drawInScreen(i, fbo, currentSongPartIdx, currentTick);
+            m_fboSources[i].swap();
+        }
+    }
+    
+    for (uint32_t i = 0; i < m_fboSources.size(); i++)
+    {
+        ofFbo& source = m_fboSources[i].getSource();
+        ofFbo& target = m_fboSources[i].getTarget();
+        target.begin();
+        m_tvFrameShader.begin();
+        m_tvFrameShader.setUniform1f("time", ofGetElapsedTimef());
+        m_tvFrameShader.setUniform2f("resolution", target.getWidth(), target.getHeight());
+        m_tvFrameShader.setUniform1i("screenId", i);
+        m_tvFrameShader.setUniformTexture("texture0", source.getTexture(), 1 );
+        source.draw(0, 0, source.getWidth(), source.getHeight());
+        m_tvFrameShader.end();
+        target.end();
+        m_fboSources[i].swap();
+    }
+
+//    for (uint32_t i = startIndex; i < endIndex; i++)
 //    {
-//        for (auto fbo : m_fboSources)
+//
+//        fbo.begin();
+//        if (m_extendSource == false)
 //        {
-//            fbo.begin();
-//            m_tvFrame.draw(0, 0, fbo.getWidth(), fbo.getHeight());
-//            fbo.end();
+//            m_tvFrameShader.begin();
+//            m_tvFrameShader.setUniform1f("time", ofGetElapsedTimef());
+//            //m_tvFrameShader.setUniform1f("bpm", m_songEvents[currentSongPartIdx].bpm);
+//            m_tvFrameShader.setUniform2f("resolution", fbo.getWidth(), fbo.getHeight());
+//            m_tvFrameShader.setUniform1i("screenId", i);
+//            m_tvFrameShader.setUniformTexture("texture0", source.getTexture(), 1 );
+//            source.draw(0, 0, fbo.getWidth(), fbo.getHeight());
+//            m_tvFrameShader.end();
 //        }
+//        fbo.end();
+//        
+//        if (i >= 0) m_fboSources[i].swap();
+//        else m_extendedFboSource.swap();
+//        }
+//
 //    }
+}
+
+void ofApp::drawInScreen(int screenId, ofFbo& fbo, int currentSongPartIdx, int currentTick)
+{
+    fbo.begin();
+    ofClear(0);
+    ofSetColor(255);
+    if (m_setupMappingMode)
+    {
+        // default background
+        ofBackground(50);
+    }
+    
+    if (m_allowDnn && m_toggleDnnButton)
+    {
+        m_dnnSource.draw(fbo.getWidth(), fbo.getHeight());
+    }
+    else if (m_isPlaying)
+    {
+        if (m_videoLoaded)
+        {
+            m_videoClipSource.draw(fbo.getWidth(), fbo.getHeight());
+        }
+
+        if (m_songEvents.size() > 0 && m_songEvents[currentSongPartIdx].clips.size() > 0)
+        {
+            int reaffect = m_songEvents[currentSongPartIdx].reaffectScreenEvery;
+            if (reaffect <= 0) reaffect = 0;
+            
+            int clipIdx = 0;
+            if (!m_songEvents[currentSongPartIdx].sameClipOnAllScreens) clipIdx = screenId;
+
+            int clipListIndex = (int)((clipIdx + currentTick) / reaffect) % m_songEvents[currentSongPartIdx].clips.size();
+            int clipIndex = m_songEvents[currentSongPartIdx].clips[clipListIndex].index;
+            unsigned int tickStart = m_songEvents[currentSongPartIdx].clips[clipListIndex].tickStart;
+            unsigned int tickEnd = m_songEvents[currentSongPartIdx].clips[clipListIndex].tickEnd;
+            if (clipIndex >= 0 && currentTick >= tickStart && currentTick < tickEnd)
+            {
+                m_videoMultiClipSource.draw(clipIndex, fbo.getWidth(), fbo.getHeight());
+            }
+            else{
+                m_defaultShader.begin();
+                m_defaultShader.setUniform1f("time", ofGetElapsedTimef() * (1 + 0.001 * screenId) + screenId * 7);
+                m_defaultShader.setUniform1f("bpm", 60.0);
+                m_defaultShader.setUniform2f("resolution", fbo.getWidth(), fbo.getHeight());
+                m_defaultShader.setUniform1i("screenId", screenId);
+                ofSetColor(255, 128, 200);
+                ofDrawRectangle(0, 0, fbo.getWidth(), fbo.getHeight());
+                ofSetColor(255);
+                m_defaultShader.end();
+            }
+        }
+        // TODO 24 tick per beat for tonton media player, tmp way to pass info
+        m_shadersSource.draw(fbo.getWidth(), fbo.getHeight(), currentTick, getCurrentSongTimeMs() / 1000.0, screenId);
+        
+    }
+    else if (m_isDefaultShaderLoaded)
+    {
+        m_defaultShader.begin();
+        m_defaultShader.setUniform1f("time", ofGetElapsedTimef());
+        m_defaultShader.setUniform1f("bpm", 60.0);
+        m_defaultShader.setUniform2f("resolution", fbo.getWidth(), fbo.getHeight());
+        m_defaultShader.setUniform1i("screenId", screenId);
+        ofDrawRectangle(0, 0, fbo.getWidth(), fbo.getHeight());
+        m_defaultShader.end();
+    }
+    
+    fbo.end();
+}
+
+void ofApp::drawExtendedScreen()
+{
+    int minX = m_fboMapping.getWidth();
+    int minY = m_fboMapping.getHeight();
+    int maxX = 0;
+    int maxY = 0;
+    
+    for (auto surface : m_quadSurfaces)
+    {
+        vector<Vec3> vertices = surface.getVertices();
+        for (auto vertice : vertices)
+        {
+            if (vertice.x < minX) minX = vertice.x;
+            if (vertice.x > maxX) maxX = vertice.x;
+            if (vertice.y < minY) minY = vertice.y;
+            if (vertice.y > maxY) maxY = vertice.y;
+        }
+    }
+    
+    // now, compute automated crops
+    for (int i = 0; i < m_quadSurfaces.size(); i++)
+    {
+        // compute normalized tex coords
+
+        vector<Vec3> vertices = m_quadSurfaces[i].getVertices();
+        float x0 = 0.5f * (vertices[0].x + vertices[3].x);
+        float x1 = 0.5f * (vertices[1].x + vertices[2].x);
+        float y0 = 0.5f * (vertices[0].y + vertices[1].y);
+        float y1 = 0.5f * (vertices[2].y + vertices[3].y);
+        
+        x0 = (x0 - minX) / (maxX - minX); // * m_extendedFboSource.getWidth();
+        x1 = (x1 - minX) / (maxX - minX); // * m_extendedFboSource.getWidth();
+        
+        y0 = (y0 - minY) / (maxY - minY); // * m_extendedFboSource.getHeight();
+        y1 = (y1 - minY) / (maxY - minY); // * m_extendedFboSource.getHeight();
+        
+        x0 = max(0.0f, x0);
+        x1 = min(1.0f, x1);
+        y0 = max(0.0f, y0);
+        y1 = min(1.0f, y1);
+        
+        // dummy inverse perspective transform (replace texture with normalized vertex, and vice versa)
+        QuadSurface quadSurface;
+        quadSurface.setup(
+            Vec3(0, 0, 0),
+            Vec3(m_fboSources[i].getTarget().getWidth(), 0, 0),
+            Vec3(m_fboSources[i].getTarget().getWidth(), m_fboSources[i].getTarget().getHeight(), 0),
+            Vec3(0, m_fboSources[i].getTarget().getHeight(), 0),
+            Vec2((vertices[0].x - minX) / (maxX - minX) , (vertices[0].y - minY) / (maxY - minY)),
+            Vec2((vertices[1].x - minX) / (maxX - minX) , (vertices[1].y - minY) / (maxY - minY)),
+            Vec2((vertices[2].x - minX) / (maxX - minX) , (vertices[2].y - minY) / (maxY - minY)),
+            Vec2((vertices[3].x - minX) / (maxX - minX) , (vertices[3].y - minY) / (maxY - minY))
+        );
+        
+        m_fboSources[i].getTarget().begin();
+        quadSurface.draw(m_extendedFboSource.getSource().getTexture());
+        m_fboSources[i].getTarget().end();
+        m_fboSources[i].swap();
+    }
+
 }
 
 //--------------------------------------------------------------
@@ -249,19 +346,19 @@ void ofApp::draw(){
     ofClear(0);
 
     m_fboMapping.begin();
-    ofClear(0, 0, 0, 0);
+    ofClear(50, 200, 20, 255);
     ofSetColor(255);
 
     for (int i = 0; i < m_quadSurfaces.size(); i++)
     {
-        if (m_extendSource)
-        {
-            m_quadSurfaces[i].draw(m_extendedFboSource.getTexture());
-        }
-        else
-        {
-            m_quadSurfaces[i].draw(m_fboSources[i].getTexture());
-        }
+//        if (m_extendSource)
+//        {
+//            m_quadSurfaces[i].draw(m_extendedFboSource.getSource().getTexture());
+//        }
+//        else
+//        {
+            m_quadSurfaces[i].draw(m_fboSources[i].getSource().getTexture());
+//        }
         
         if (m_showTvFrame)
         {
@@ -278,7 +375,7 @@ void ofApp::draw(){
     ofSetColor(255);
     
     // mini-view of the video window
-    // m_fboSources[0].draw(20, 260, 300, 200);
+    // m_fboSources[0].getSource().draw(20, 260, 300, 200);
 
     ofSetColor(255);
 //    if (m_setupMappingMode)
@@ -698,6 +795,10 @@ void ofApp::keyPressed(int key){
                 m_quadSurfaces.erase(std::next(m_quadSurfaces.begin(), m_quadMovedIdx));
                 m_surfacesLock = false;
             }
+            break;
+        case 'r':
+            m_tvFrameShader.load("shaders/default_150.vert", "shaders/cathodic.frag");
+            break;
     }
 }
 
@@ -907,9 +1008,8 @@ void ofApp::addSurface()
     vertices[3].y = 100;
     quadSurface.setVertices(vertices);
     m_quadSurfaces.push_back(quadSurface);
-    ofFbo fbo;
-    autoAllocateFbo(fbo, quadSurface.getVertices());
-    m_fboSources.push_back(fbo);
+    auto& ref = m_fboSources.emplace_back();
+    autoAllocateFbo(ref, quadSurface.getVertices());
     
     m_surfacesLock = false;
 }
@@ -917,16 +1017,17 @@ void ofApp::addSurface()
 //--------------------------------------------------------------
 void ofApp::extendSource(bool& event)
 {
+    return;
     m_surfacesLock = true;
 
     // compute automatically texture coordinates that will match screen disposition
     
     if (event == false){
         float texCoordX1 = 1.0f;
-        if (m_showTvFrame) {
+        //if (m_showTvFrame) {
             // in this case we need to crop slightly at the right because of the tv controls
-            texCoordX1 = 0.9f;
-        }
+            //texCoordX1 = 0.9f;
+        //}
         std::vector<Vec2> texCoords;
         texCoords.push_back(Vec2(0.0f, 0.0f));
         texCoords.push_back(Vec2(texCoordX1, 0.0f));
@@ -1051,9 +1152,8 @@ void ofApp::subdivideVerticaly()
             quadSurface.setVertices(newVertices);
             m_quadSurfaces.push_back(quadSurface);
 
-            ofFbo fbo;
-            autoAllocateFbo(fbo, quadSurface.getVertices());
-            m_fboSources.push_back(fbo);
+            auto& ref = m_fboSources.emplace_back();
+            autoAllocateFbo(ref, quadSurface.getVertices());
         }
     }
     m_subdividedQuads = true;
@@ -1074,19 +1174,19 @@ void ofApp::resetQuadsToSavedConfig()
         quadSurface.setVertices(quadSurfaceBkp.getVertices());
         m_quadSurfaces.push_back(quadSurface);
         
-        ofFbo fbo;
-        autoAllocateFbo(fbo, quadSurface.getVertices());
-        m_fboSources.push_back(fbo);
+        auto& ref = m_fboSources.emplace_back();
+        autoAllocateFbo(ref, quadSurface.getVertices());
     }
     m_subdividedQuads = false;
     m_surfacesLock = false;
 }
 
-void ofApp::autoAllocateFbo(ofFbo& fbo, std::vector<Vec3> quadVertices)
+void ofApp::autoAllocateFbo(PingPong<ofFbo>& pfbo, std::vector<Vec3> quadVertices)
 {
     unsigned int width = 400;
     unsigned int height = 400;
-    fbo.allocate(width, height, GL_RGBA);
+    pfbo.at(0).allocate(width, height, GL_RGBA);
+    pfbo.at(1).allocate(width, height, GL_RGBA);
 }
 
 unsigned int ofApp::getCurrentSongPartIdx()

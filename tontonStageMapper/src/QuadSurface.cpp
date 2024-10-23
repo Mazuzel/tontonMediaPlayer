@@ -84,14 +84,14 @@ void QuadSurface::draw(ofTexture& texture, bool overrideTexCoords){
             m.setTexCoord(3, Vec2(0.0f, 1.0f).toOf());
         }
 		
-		m.setVertex(0, Vec3(0, 0, 0).toOf());
-		m.setVertex(1, Vec3(box.width, 0, 0).toOf());
-		m.setVertex(2, Vec3(box.width, box.height, 0).toOf());
-		m.setVertex(3, Vec3(0, box.height, 0).toOf());
+//		m.setVertex(0, Vec3(0, 0, 0).toOf());
+//		m.setVertex(1, Vec3(box.width, 0, 0).toOf());
+//		m.setVertex(2, Vec3(box.width, box.height, 0).toOf());
+//		m.setVertex(3, Vec3(0, box.height, 0).toOf());
 		
 		ofPushMatrix();
 		if(true){
-			bool normalizedTexCoords = ofGetUsingNormalizedTexCoords();
+            bool normalizedTexCoords = ofGetUsingNormalizedTexCoords();
 			ofEnableNormalizedTexCoords();
 			
 			glMultMatrixf(_matrix);

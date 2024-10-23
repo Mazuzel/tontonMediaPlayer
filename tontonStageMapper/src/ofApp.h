@@ -6,6 +6,7 @@
 
 #include "ofxXmlSettings.h"
 
+#include "pingpong.h"
 #include "shadersSource.h"
 #include "videoClipSource.h"
 #include "videoMultiClipSource.h"
@@ -77,6 +78,8 @@ public:
     shared_ptr<ofAppBaseWindow> mappingWindow = nullptr;
 
 private:
+    void drawInScreen(int screenId, ofFbo& fbo, int currentSongPartIdx, int currentTick);
+    void drawExtendedScreen();
     void drawMappingSetup();
     void saveMappingNodes();
     void loadMappingNodes();
@@ -91,7 +94,7 @@ private:
     void extendSource(bool& event);
     void subdivideVerticaly();
     void resetQuadsToSavedConfig();
-    void autoAllocateFbo(ofFbo& fbo, std::vector<Vec3> quadVertices);
+    void autoAllocateFbo(PingPong<ofFbo>& pfbo, std::vector<Vec3> quadVertices);
     ofVec2f translateMouseCoordToMappingFbo(ofVec2f mouse);
     ofVec2f translateMappingFboCoordToScreen(ofVec2f fboCoord);
     ofxMidiIn midiIn;
@@ -103,8 +106,8 @@ private:
     VideoClipSource m_videoClipSource;
     std::vector<QuadSurface> m_quadSurfaces;
     std::vector<QuadSurface> m_quadSurfacesConfigBackup;
-    std::vector<ofFbo> m_fboSources;  // fbo per quad for classic mode
-    ofFbo m_extendedFboSource;  // unique fbo for extended mode
+    std::vector<PingPong<ofFbo>> m_fboSources;  // fbo per quad for classic mode
+    PingPong<ofFbo> m_extendedFboSource;  // unique fbo for extended mode
     ofFbo m_fboMapping;
     bool m_videoLoaded;
     
@@ -127,6 +130,7 @@ private:
     
     // default video
     ofShader m_defaultShader;
+    ofShader m_tvFrameShader;
     bool m_isDefaultShaderLoaded;
     
     // setlist data and state

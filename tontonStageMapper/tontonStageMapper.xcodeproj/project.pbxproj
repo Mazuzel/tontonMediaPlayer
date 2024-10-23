@@ -537,6 +537,7 @@
 		9A0AA72C2CA1C275002A0782 /* videoClip.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = videoClip.cpp; sourceTree = "<group>"; };
 		9A0AA72E2CA1C353002A0782 /* clip.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = clip.h; sourceTree = "<group>"; };
 		9A0AA72F2CA1C353002A0782 /* clip.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = clip.cpp; sourceTree = "<group>"; };
+		9A1332AF2CC7FB4900E99C2E /* pingpong.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = pingpong.h; sourceTree = "<group>"; };
 		9A234B5F2C6E4A770026C3B9 /* dnnSource.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = dnnSource.cpp; sourceTree = "<group>"; };
 		9A234B602C6E4A770026C3B9 /* dnnSource.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = dnnSource.h; sourceTree = "<group>"; };
 		9A2ABAAA2C86D69800634A56 /* videoMultiClipSource.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = videoMultiClipSource.cpp; sourceTree = "<group>"; };
@@ -2441,6 +2442,7 @@
 		E4B69E1C0A3A1BDC003C02F2 /* src */ = {
 			isa = PBXGroup;
 			children = (
+				9A1332AF2CC7FB4900E99C2E /* pingpong.h */,
 				9A0AA72F2CA1C353002A0782 /* clip.cpp */,
 				9A0AA72E2CA1C353002A0782 /* clip.h */,
 				9A0AA72C2CA1C275002A0782 /* videoClip.cpp */,

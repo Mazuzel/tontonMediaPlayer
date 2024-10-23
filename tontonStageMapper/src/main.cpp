@@ -7,9 +7,11 @@
 int main() {
 
     ofGLFWWindowSettings settings;
+    settings.glVersionMajor = 3;
+    settings.glVersionMinor = 2;
 
     ofxXmlSettings xmlSettings;
-    xmlSettings.loadFile("settings.xml");
+    xmlSettings.load("settings.xml");
 
     // main window (daw)
     settings.setSize(800, 500);

@@ -20,7 +20,7 @@ void ShadersSource::setup(std::vector<songEvent> songEvents)
             try
             {
                 ofShader shader;
-                bool success = shader.load("shaders/default.vert", "shaders/" + event.shader + ".frag");
+                bool success = shader.load("shaders/default_150.vert", "shaders/" + event.shader + ".frag");
                 if (success)
                 {
                     m_shaders.insert({ event.shader, shader });
@@ -58,4 +58,24 @@ void ShadersSource::draw(int targetWidth, int targetHeight, int ticks, float tim
         ofDrawRectangle(0, 0, targetWidth, targetHeight);
         m_shaders[m_events[m_currentSongPartIndex].shader].end();
     }
+}
+
+ofShader* ShadersSource::getCurrentShader(int ticks)
+{
+    if (m_events.size() == 0) return nullptr;
+    
+    while (m_currentSongPartIndex < m_events.size() && ticks >= m_events[m_currentSongPartIndex + 1].tick)
+    {
+        m_currentSongPartIndex += 1;
+        ofLog() << "song part index +1! --> " << m_currentSongPartIndex;
+    }
+
+    if (m_currentSongPartIndex > m_events.size() -1) return nullptr;
+
+    if (m_events[m_currentSongPartIndex].shader.length() > 0)
+    {
+        return &m_shaders[m_events[m_currentSongPartIndex].shader];
+    }
+    
+    return nullptr;
 }
