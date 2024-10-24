@@ -17,7 +17,7 @@
 #include "songEvent.h"
 #include "tickCounter.h"
 
-#define QUAD_CORNER_HWIDTH 12
+#define QUAD_CORNER_HWIDTH 16
 #define TEXT_LIST_SPACING 15
 #define VOLUME_MAX 2.0
 #define SCENO_VIEW_X 150
@@ -167,6 +167,7 @@ private:
     ofxButton m_addSurfaceButton;
     ofxToggle m_extendSource;
     ofxToggle m_showTvFrame;
+    ofxToggle m_unifyScreen;
     
     bool m_surfacesLock = false;
     

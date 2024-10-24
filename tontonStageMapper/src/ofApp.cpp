@@ -56,13 +56,14 @@ void ofApp::setup(){
     if (m_allowDnn) m_gui.add(m_toggleDnnButton.setup("pix2pix", false));
     m_gui.add(m_extendSource.setup("extend source", false));
     m_gui.add(m_showTvFrame.setup("show TV frame", false));
+    m_gui.add(m_unifyScreen.setup("unify screens", false));
     m_gui.add(m_addSurfaceButton.setup("add surface"));
     m_gui.disableHeader();
     m_gui.setPosition(10, 45);
     m_gui.setDefaultWidth(SCENO_VIEW_X - 20);
     m_gui.setWidthElements(SCENO_VIEW_X - 20);
 
-    m_tvFrame.load("TV_v2.png");
+    m_tvFrame.load("TV_v3.png");
 }
 
 //--------------------------------------------------------------
@@ -147,7 +148,7 @@ void ofApp::update(){
         endIndex = 0;
     }
     
-    if (m_extendSource)
+    if (m_extendSource || m_unifyScreen)
     {
         ofFbo& fbo = m_extendedFboSource.getTarget();
         drawInScreen(0, fbo, currentSongPartIdx, currentTick);
@@ -164,20 +165,32 @@ void ofApp::update(){
         }
     }
     
-    for (uint32_t i = 0; i < m_fboSources.size(); i++)
+    if (!m_unifyScreen)
     {
-        ofFbo& source = m_fboSources[i].getSource();
-        ofFbo& target = m_fboSources[i].getTarget();
-        target.begin();
-        m_tvFrameShader.begin();
-        m_tvFrameShader.setUniform1f("time", ofGetElapsedTimef());
-        m_tvFrameShader.setUniform2f("resolution", target.getWidth(), target.getHeight());
-        m_tvFrameShader.setUniform1i("screenId", i);
-        m_tvFrameShader.setUniformTexture("texture0", source.getTexture(), 1 );
-        source.draw(0, 0, source.getWidth(), source.getHeight());
-        m_tvFrameShader.end();
-        target.end();
-        m_fboSources[i].swap();
+        for (uint32_t i = 0; i < m_fboSources.size(); i++)
+        {
+            ofFbo& source = m_fboSources[i].getSource();
+            ofFbo& target = m_fboSources[i].getTarget();
+            target.begin();
+            ofClear(0);
+            m_tvFrameShader.begin();
+            m_tvFrameShader.setUniform1f("time", ofGetElapsedTimef());
+            m_tvFrameShader.setUniform2f("resolution", target.getWidth(), target.getHeight());
+            m_tvFrameShader.setUniform1i("screenId", i);
+            m_tvFrameShader.setUniformTexture("texture0", source.getTexture(), 1 );
+            if (m_showTvFrame && !m_extendSource)
+            {
+                unsigned int drawingWidth = (unsigned int)(source.getWidth() * 0.85);
+                source.draw(0, 0, drawingWidth, source.getHeight());
+            }
+            else
+            {
+                source.draw(0, 0, source.getWidth(), source.getHeight());
+            }
+            m_tvFrameShader.end();
+            target.end();
+            m_fboSources[i].swap();
+        }
     }
 }
 
@@ -206,12 +219,16 @@ void ofApp::drawInScreen(int screenId, ofFbo& fbo, int currentSongPartIdx, int c
         if (m_songEvents.size() > 0 && m_songEvents[currentSongPartIdx].clips.size() > 0)
         {
             int reaffect = m_songEvents[currentSongPartIdx].reaffectScreenEvery;
-            if (reaffect <= 0) reaffect = 0;
+            int tickOffset = 0;
+            if (reaffect > 0)
+            {
+                tickOffset = currentTick / m_ticksPerBeat / reaffect;
+            }
             
             int clipIdx = 0;
             if (!m_songEvents[currentSongPartIdx].sameClipOnAllScreens) clipIdx = screenId;
 
-            int clipListIndex = (int)((clipIdx + currentTick) / reaffect) % m_songEvents[currentSongPartIdx].clips.size();
+            int clipListIndex = (int)(clipIdx + tickOffset) % m_songEvents[currentSongPartIdx].clips.size();
             int clipIndex = m_songEvents[currentSongPartIdx].clips[clipListIndex].index;
             unsigned int tickStart = m_songEvents[currentSongPartIdx].clips[clipListIndex].tickStart;
             unsigned int tickEnd = m_songEvents[currentSongPartIdx].clips[clipListIndex].tickEnd;
@@ -219,7 +236,7 @@ void ofApp::drawInScreen(int screenId, ofFbo& fbo, int currentSongPartIdx, int c
             {
                 m_videoMultiClipSource.draw(clipIndex, fbo.getWidth(), fbo.getHeight());
             }
-            else{
+            else if(!m_videoLoaded){
                 m_defaultShader.begin();
                 m_defaultShader.setUniform1f("time", ofGetElapsedTimef() * (1 + 0.001 * screenId) + screenId * 7);
                 m_defaultShader.setUniform1f("bpm", 60.0);
@@ -316,6 +333,7 @@ void ofApp::drawExtendedScreen()
     for (int i = 0; i < m_texturePickers.size(); i++)
     {
         m_fboSources[i].getTarget().begin();
+        ofClear(0);
         m_texturePickers[i].draw(m_extendedFboSource.getSource().getTexture());
         m_fboSources[i].getTarget().end();
         m_fboSources[i].swap();
@@ -340,7 +358,7 @@ void ofApp::draw(){
     {
         m_quadSurfaces[i].draw(m_fboSources[i].getSource().getTexture());
         
-        if (m_showTvFrame)
+        if (m_showTvFrame && !m_unifyScreen)
         {
             m_quadSurfaces[i].draw(m_tvFrame.getTexture(), true);
         }
@@ -417,22 +435,31 @@ void ofApp::drawMappingSetup()
 {
     for (int i = 0; i < m_quadSurfaces.size(); i++)
     {
+        int surfaceRed = (70 + i * 57) % 255;
+        int surfaceBlue = 255 - (i * 99) % 200;
         vector<Vec3> vertices = m_quadSurfaces[i].getVertices();
         for (int j = 0; j < 4; j++)
         {
-            ofSetColor(255, 50, 150);
+            ofSetColor(surfaceRed, 50, surfaceBlue);
             if (i == m_quadMovedIdx && j == m_quadMovedVertexIdx)
             {
                 ofSetColor(10, 250, 50);
             }
-            int x = vertices[j].x;
-            int y = vertices[j].y;
+            int x = vertices[j].x - QUAD_CORNER_HWIDTH;
+            int y = vertices[j].y - QUAD_CORNER_HWIDTH;
             if (j == 1 || j == 2) {
-                x -= 2 * QUAD_CORNER_HWIDTH;
+                x -= QUAD_CORNER_HWIDTH;
+            }
+            else {
+                x += QUAD_CORNER_HWIDTH;
             }
             if (j >= 2)
             {
-                y -= 2 * QUAD_CORNER_HWIDTH;
+                y -= QUAD_CORNER_HWIDTH;
+            }
+            else
+            {
+                y += QUAD_CORNER_HWIDTH;
             }
             ofDrawRectangle(x, y, 2 * QUAD_CORNER_HWIDTH, 2 * QUAD_CORNER_HWIDTH);
         }
@@ -440,7 +467,7 @@ void ofApp::drawMappingSetup()
         // draw middle handle
         int xc = 0.25 * (vertices[0].x + vertices[1].x + vertices[2].x + vertices[3].x);
         int yc = 0.25 * (vertices[0].y + vertices[1].y + vertices[2].y + vertices[3].y);
-        ofSetColor(255, 50, 150);
+        ofSetColor(surfaceRed, 50, surfaceBlue);
         if (i == m_quadMovedIdx && m_quadMovedVertexIdx == -1)
         {
             ofSetColor(10, 250, 50);
@@ -629,7 +656,6 @@ void ofApp::loadSong()
                         clipInfo.tickStart = settings.getValue("display_start", (int)(e.tick));
                         clipInfo.tickEnd = settings.getValue("display_end", (int)(e.tick + 1000));
                     }
-                    clipInfo.loop = settings.getValue("loop", 1) == 1;
                     e.clips.push_back(clipInfo);
                     settings.popTag();
                 }
@@ -797,8 +823,15 @@ void ofApp::mouseDragged(int x, int y, int button){
         if (m_quadMovedVertexIdx >= 0)
         {
             vector<Vec3> vertices = m_quadSurfaces[m_quadMovedIdx].getVertices();
-            vertices[m_quadMovedVertexIdx].x = fboCoordinates.x;
-            vertices[m_quadMovedVertexIdx].y = fboCoordinates.y;
+
+            int yHandle = QUAD_CORNER_HWIDTH;
+            if (m_quadMovedVertexIdx < 2) yHandle = -QUAD_CORNER_HWIDTH;
+            
+            int xHandle = QUAD_CORNER_HWIDTH;
+            if (m_quadMovedVertexIdx == 0 || m_quadMovedVertexIdx == 3) xHandle = -QUAD_CORNER_HWIDTH;
+
+            vertices[m_quadMovedVertexIdx].x = fboCoordinates.x + xHandle;
+            vertices[m_quadMovedVertexIdx].y = fboCoordinates.y + yHandle;
             m_quadSurfaces[m_quadMovedIdx].setVertices(vertices);
         }
         else
@@ -824,8 +857,8 @@ void ofApp::mousePressed(int x, int y, int button){
         for (int i = 0; i < m_quadSurfaces.size(); i++)
         {
             vector<Vec3> vertices = m_quadSurfaces[i].getVertices();
-            int xc = 0.25 * (vertices[0].x + vertices[1].x + vertices[2].x + vertices[3].x);
-            int yc = 0.25 * (vertices[0].y + vertices[1].y + vertices[2].y + vertices[3].y);
+            float xc = 0.25 * (vertices[0].x + vertices[1].x + vertices[2].x + vertices[3].x);
+            float yc = 0.25 * (vertices[0].y + vertices[1].y + vertices[2].y + vertices[3].y);
             auto quadScreenCoord = translateMappingFboCoordToScreen(ofVec2f(xc, yc));
             
             // check distance with quad center handle
@@ -852,16 +885,16 @@ void ofApp::mousePressed(int x, int y, int button){
             // check distance with quad corner handles
             for (int j = 0; j < 4; j++)
             {
-                int xHandle = x;
-                int yHandle = y;
-                if (j < 2) yHandle += QUAD_CORNER_HWIDTH;
-                else yHandle -= QUAD_CORNER_HWIDTH;
-                
-                if (j == 1 || j == 2) xHandle -= QUAD_CORNER_HWIDTH;
-                else xHandle += QUAD_CORNER_HWIDTH;
+                float xHandle = x;
+                float yHandle = y;
+                if (j < 2) yHandle -= QUAD_CORNER_HWIDTH;
+                else yHandle += QUAD_CORNER_HWIDTH;
+
+                if (j == 1 || j == 2) xHandle += QUAD_CORNER_HWIDTH;
+                else xHandle -= QUAD_CORNER_HWIDTH;
                 
                 auto verticeScreenCoord = translateMappingFboCoordToScreen(ofVec2f(vertices[j].x, vertices[j].y));
-                distance = sqrt(pow(x - verticeScreenCoord.x, 2) + pow(y - verticeScreenCoord.y, 2));
+                distance = sqrt(pow(xHandle - verticeScreenCoord.x, 2) + pow(yHandle - verticeScreenCoord.y, 2));
                 if (distance < QUAD_CORNER_HWIDTH && distance < minDistance)
                 //if (abs(x - verticeScreenCoord.x) < QUAD_CORNER_HWIDTH && abs(y - verticeScreenCoord.y) < QUAD_CORNER_HWIDTH)
                 {
