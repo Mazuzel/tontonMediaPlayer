@@ -3,6 +3,7 @@
 void VideoClip::setup(string path)
 {
     m_player.load(path);
+    m_player.setLoopState(OF_LOOP_NONE);
     m_player.setVolume(0);
 }
 
