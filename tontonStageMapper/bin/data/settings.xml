@@ -10,6 +10,6 @@
 	<window_pos_y>1080</window_pos_y>
 	<window_pos_w>1921</window_pos_w>
 	<window_pos_h>1080</window_pos_h>
-	<show_video_window>0</show_video_window>
+	<show_video_window>1</show_video_window>
 	<allow_dnn>0</allow_dnn>
 </settings>
