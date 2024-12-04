@@ -26,7 +26,7 @@ void ImageSequence::setup(string path)
 void ImageSequence::draw(int width, int height)
 {
     float time = ofGetElapsedTimef();
-    float fps = 4;
+    float fps = 2;
     int modVal = (int)(time * fps);
     int imageIdx = modVal % size(m_images);
     if (size(m_images) > 0)
