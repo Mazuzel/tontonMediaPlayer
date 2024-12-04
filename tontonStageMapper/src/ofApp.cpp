@@ -211,9 +211,11 @@ void ofApp::drawInScreen(int screenId, ofFbo& fbo, int currentSongPartIdx, int c
     }
     else if (m_isPlaying)
     {
+        bool drawn = false;
         if (m_videoLoaded)
         {
             m_videoClipSource.draw(fbo.getWidth(), fbo.getHeight());
+            drawn = true;
         }
 
         if (m_songEvents.size() > 0 && m_songEvents[currentSongPartIdx].clips.size() > 0)
@@ -222,21 +224,23 @@ void ofApp::drawInScreen(int screenId, ofFbo& fbo, int currentSongPartIdx, int c
             int tickOffset = 0;
             if (reaffect > 0)
             {
-                tickOffset = currentTick / m_ticksPerBeat / reaffect;
+                tickOffset = currentTick / reaffect;
             }
             
             int clipIdx = 0;
             if (!m_songEvents[currentSongPartIdx].sameClipOnAllScreens) clipIdx = screenId;
 
-            int clipListIndex = (int)(clipIdx + tickOffset) % m_songEvents[currentSongPartIdx].clips.size();
+            int clipListIndex = (int)(clipIdx - tickOffset) % m_songEvents[currentSongPartIdx].clips.size();
             int clipIndex = m_songEvents[currentSongPartIdx].clips[clipListIndex].index;
             unsigned int tickStart = m_songEvents[currentSongPartIdx].clips[clipListIndex].tickStart;
             unsigned int tickEnd = m_songEvents[currentSongPartIdx].clips[clipListIndex].tickEnd;
             if (clipIndex >= 0 && currentTick >= tickStart && currentTick < tickEnd)
             {
                 m_videoMultiClipSource.draw(clipIndex, fbo.getWidth(), fbo.getHeight());
+                drawn = true;
             }
-            else if(!m_videoLoaded){
+            
+            if(!drawn){
                 m_defaultShader.begin();
                 m_defaultShader.setUniform1f("time", ofGetElapsedTimef() * (1 + 0.001 * screenId) + screenId * 7);
                 m_defaultShader.setUniform1f("bpm", 60.0);
@@ -621,12 +625,21 @@ void ofApp::loadSong()
         settings.pushTag("songparts");
         int numberOfParts = settings.getNumTags("songpart");
         m_videoClipFiles.clear();
+        uint32_t nextTick = 0;
         for (int i = 0; i < numberOfParts; i++) {
             settings.pushTag("songpart", i);
             songEvent e;
             e.bpm = settings.getValue("bpm", 0.0);
             e.programName = settings.getValue("program", "F16");
-            e.tick = settings.getValue("tick", 0);
+            if (settings.tagExists("tick_len", 0))
+            {
+                e.tick = nextTick;
+                nextTick += settings.getValue("tick_len", 0);
+            }
+            else
+            {
+                e.tick = settings.getValue("tick", 0);
+            }
             if (settings.tagExists("shader"))
             {
                 e.shader = settings.getValue("shader", "");
