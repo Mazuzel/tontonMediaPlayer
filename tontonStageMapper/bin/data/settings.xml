@@ -1,6 +1,8 @@
 <?xml version="1.0"?>
 <settings>
-	<midi_in>0</midi_in>
+	<midi_in>IAC Driver Bus 1</midi_in>
+    <keyboard_notes_midi_device_id>MPK</keyboard_notes_midi_device_id>
+<!--    <keyboard_notes_midi_device_id>IAC Driver Bus 3</keyboard_notes_midi_device_id>-->
 	<startup_config_check>0</startup_config_check>
 	<songs_root_dir>/Users/esimon/OF/apps/myApps/tontonMediaPlayer/bin/data/songs/</songs_root_dir>
 	<video_start_delay_ms>40</video_start_delay_ms>

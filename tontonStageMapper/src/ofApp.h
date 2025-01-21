@@ -93,9 +93,13 @@ private:
     void addSurface();
     void autoAllocateFbo(PingPong<ofFbo>& pfbo, std::vector<Vec3> quadVertices);
     void computeTexturePickers();
+    void resetFboSources();
     ofVec2f translateMouseCoordToMappingFbo(ofVec2f mouse);
     ofVec2f translateMappingFboCoordToScreen(ofVec2f fboCoord);
+    std::map<int, std::string> getMidiInDevices();
     ofxMidiIn midiIn;
+    
+    ofxMidiIn midiInKeyboardNotes;
     
     // song structure and events
     std::vector<songEvent> m_songEvents;
@@ -103,6 +107,7 @@ private:
     // internal video handlers
     VideoClipSource m_videoClipSource;
     std::vector<QuadSurface> m_quadSurfaces;
+    std::vector<uint32_t> m_sourcesIds;
     std::vector<QuadSurface> m_texturePickers;
     std::vector<PingPong<ofFbo>> m_fboSources;  // fbo per quad for classic mode
     PingPong<ofFbo> m_extendedFboSource;  // unique fbo for extended mode
@@ -141,6 +146,10 @@ private:
     
     // midi IO
     unsigned int m_midiInputIdx = 0;
+    unsigned int m_keyboardNotesMidiInputIdx = 0;
+    
+    // keyboard note display color
+    ofColor m_keyboardNoteColor {0, 0, 0};
     
     // setlist
     std::string m_songsRootDir = "songs/";  // path to directory containing songs
@@ -168,6 +177,7 @@ private:
     ofxToggle m_extendSource;
     ofxToggle m_showTvFrame;
     ofxToggle m_unifyScreen;
+    ofxToggle m_enableMidiLightSource;
     
     bool m_surfacesLock = false;
     
@@ -178,4 +188,11 @@ private:
     bool m_allowDnn = false;
     
     int m_previousSongPartIdx = 0;
+    
+    bool m_moveAllScreensTogether = false;
+    
+    std::vector<std::string> m_mappingSetups {"mono", "multi"};
+    uint8_t m_mappingSetupIdx = 0;
+    
+    bool m_reloadMappingNodesFromFile = false;
 };

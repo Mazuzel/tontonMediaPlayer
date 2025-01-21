@@ -1,6 +1,7 @@
 #include "ofApp.h"
 
 #include <filesystem>
+#include <regex>
 #include <tuple>
 #include <utility>
 
@@ -14,16 +15,15 @@ void ofApp::setup(){
     ofSetLogLevel(OF_LOG_VERBOSE);
     ofBackground(0);
     
+    m_keyboardNoteColor = ofColor(0, 0, 0);
+    
     loadHwConfig();
     
     m_quadSurfaces.push_back(QuadSurface());
+    m_sourcesIds.push_back(0);
     loadMappingNodes();
     
-    for (uint32_t i = 0; i < m_quadSurfaces.size(); i++)
-    {
-        auto& ref = m_fboSources.emplace_back();
-        autoAllocateFbo(ref, m_quadSurfaces[i].getVertices());
-    }
+    resetFboSources();
     computeTexturePickers();
     m_fboMapping.allocate(1920, 1080, GL_RGBA);
     m_extendedFboSource.at(0).allocate(1920, 1080, GL_RGBA);
@@ -45,6 +45,12 @@ void ofApp::setup(){
     // add ofApp as a listener
     midiIn.addListener(this);
     
+    if (m_keyboardNotesMidiInputIdx != m_midiInputIdx)
+    {
+        midiInKeyboardNotes.openPort(m_keyboardNotesMidiInputIdx);
+        midiInKeyboardNotes.ignoreTypes(true, true, true);
+    }
+    
     loadSetlist();
     
     if (m_allowDnn) m_dnnSource.setup();
@@ -55,9 +61,10 @@ void ofApp::setup(){
     m_gui.add(m_latencySlider.setup("latency", 50, 0, 300));
     if (m_allowDnn) m_gui.add(m_toggleDnnButton.setup("pix2pix", false));
     m_gui.add(m_extendSource.setup("extend source", false));
-    m_gui.add(m_showTvFrame.setup("show TV frame", false));
+    m_gui.add(m_showTvFrame.setup("show TV frame", true));
     m_gui.add(m_unifyScreen.setup("unify screens", false));
     m_gui.add(m_addSurfaceButton.setup("add surface"));
+    m_gui.add(m_enableMidiLightSource.setup("midi light", false));
     m_gui.disableHeader();
     m_gui.setPosition(10, 45);
     m_gui.setDefaultWidth(SCENO_VIEW_X - 20);
@@ -70,6 +77,15 @@ void ofApp::setup(){
 void ofApp::update(){
     
     if (m_surfacesLock) return;  // avoid updating surfaces and fbos during initialization
+    
+    if (m_reloadMappingNodesFromFile)
+    {
+        m_reloadMappingNodesFromFile = false;
+        m_surfacesLock = true;
+        loadMappingNodes();
+        resetFboSources();
+        m_surfacesLock = false;
+    }
     
     unsigned int currentSongPartIdx = getCurrentSongPartIdx();
     if (currentSongPartIdx != m_previousSongPartIdx) {
@@ -128,6 +144,40 @@ void ofApp::update(){
             cmd.consumed = true;
         }
     }
+    
+    // process incoming keyboard midi notes
+    uint32_t baseOffset = 4;
+    m_keyboardNoteColor.r = max<int>(0, m_keyboardNoteColor.r - baseOffset);
+    m_keyboardNoteColor.g = max<int>(0, m_keyboardNoteColor.g - baseOffset);
+    m_keyboardNoteColor.b = max<int>(0, m_keyboardNoteColor.b - baseOffset);
+    if (m_enableMidiLightSource && midiInKeyboardNotes.isOpen() && midiInKeyboardNotes.hasWaitingMessages()) {
+        ofxMidiMessage message;
+        unsigned int msgCount = 0;
+        while(midiInKeyboardNotes.getNextMessage(message)) {
+            if (message.status == MIDI_NOTE_ON) {
+                m_keyboardNoteColor = ofColor(255, 200, 120);
+                
+                uint32_t red = (2 * message.value) % 255;
+                uint32_t green = (100 + 5 * message.value) % 255;
+                uint32_t blue = (255 - 3 * message.value) % 255;
+                
+                m_keyboardNoteColor.r = min<int>(255, m_keyboardNoteColor.r + red);
+                m_keyboardNoteColor.g = min<int>(255, m_keyboardNoteColor.g + green);
+                m_keyboardNoteColor.b = min<int>(255, m_keyboardNoteColor.b + blue);
+            }
+            else if (message.status == MIDI_NOTE_OFF)
+            {
+                uint32_t offset = 64;
+                m_keyboardNoteColor.r = max<int>(0, m_keyboardNoteColor.r - offset);
+                m_keyboardNoteColor.g = max<int>(0, m_keyboardNoteColor.g - offset);
+                m_keyboardNoteColor.b = max<int>(0, m_keyboardNoteColor.b - offset);
+            }
+            msgCount += 1;
+            if (msgCount > 10) {
+                break;  // safety
+            }
+        }
+    }
 
     if (m_isPlaying && (m_videoClipFiles.size() > 0))
     {
@@ -159,9 +209,23 @@ void ofApp::update(){
     {
         for (uint32_t i = 0; i < m_fboSources.size(); i++)
         {
-            ofFbo& fbo = m_fboSources[i].getTarget();
-            drawInScreen(i, fbo, currentSongPartIdx, currentTick);
-            m_fboSources[i].swap();
+            if (m_sourcesIds[i] == 0) // video source
+            {
+                ofFbo& fbo = m_fboSources[i].getTarget();
+                drawInScreen(i, fbo, currentSongPartIdx, currentTick);
+                m_fboSources[i].swap();
+            }
+            else if (m_sourcesIds[i] == 1) // midi light source
+            {
+                ofFbo& fbo = m_fboSources[i].getTarget();
+                fbo.begin();
+                ofSetColor(m_keyboardNoteColor);
+                ofDrawRectangle(0, 0, fbo.getWidth(), fbo.getHeight());
+                ofSetColor(255);
+                fbo.end();
+                m_fboSources[i].swap();
+            }
+
         }
     }
     
@@ -169,6 +233,8 @@ void ofApp::update(){
     {
         for (uint32_t i = 0; i < m_fboSources.size(); i++)
         {
+            if (m_sourcesIds[i] != 0) continue;  // not a video source
+            
             ofFbo& source = m_fboSources[i].getSource();
             ofFbo& target = m_fboSources[i].getTarget();
             target.begin();
@@ -178,10 +244,13 @@ void ofApp::update(){
             m_tvFrameShader.setUniform2f("resolution", target.getWidth(), target.getHeight());
             m_tvFrameShader.setUniform1i("screenId", i);
             m_tvFrameShader.setUniformTexture("texture0", source.getTexture(), 1 );
-            if (m_showTvFrame && !m_extendSource)
+            if (m_showTvFrame && (!m_extendSource || m_quadSurfaces.size() == 1))
             {
-                unsigned int drawingWidth = (unsigned int)(source.getWidth() * 0.85);
-                source.draw(0, 0, drawingWidth, source.getHeight());
+                unsigned int drawingWidth = (unsigned int)(source.getWidth() * 0.75);
+                unsigned int drawingHeight = (unsigned int)(source.getHeight() * 0.88);
+                unsigned int x = (unsigned int)(source.getWidth() * 0.06);
+                unsigned int y = (unsigned int)(source.getHeight() * 0.07);
+                source.draw(x, y, drawingWidth, drawingHeight);
             }
             else
             {
@@ -281,9 +350,11 @@ void ofApp::computeTexturePickers()
     int maxX = 0;
     int maxY = 0;
     
-    for (auto surface : m_quadSurfaces)
+    for (int i = 0; i < m_quadSurfaces.size(); i++)
     {
-        vector<Vec3> vertices = surface.getVertices();
+        if ((m_sourcesIds.size() == m_quadSurfaces.size()) && (m_sourcesIds[i] != 0)) continue; // not a video source
+
+        vector<Vec3> vertices = m_quadSurfaces[i].getVertices();
         for (auto vertice : vertices)
         {
             if (vertice.x < minX) minX = vertice.x;
@@ -293,11 +364,14 @@ void ofApp::computeTexturePickers()
         }
     }
     
+    // add 8% margins to avoid crop at top and bottom due to projector perspective? TODO
+    
     // now, compute automated crops
     for (int i = 0; i < m_quadSurfaces.size(); i++)
     {
+        if ((m_sourcesIds.size() == m_quadSurfaces.size()) && (m_sourcesIds[i] != 0)) continue; // not a video source
+
         // compute normalized tex coords
-        
         vector<Vec3> vertices = m_quadSurfaces[i].getVertices();
         float x0 = 0.5f * (vertices[0].x + vertices[3].x);
         float x1 = 0.5f * (vertices[1].x + vertices[2].x);
@@ -345,6 +419,15 @@ void ofApp::drawExtendedScreen()
 
 }
 
+void ofApp::resetFboSources()
+{
+    for (uint32_t i = 0; i < m_quadSurfaces.size(); i++)
+    {
+        auto& ref = m_fboSources.emplace_back();
+        autoAllocateFbo(ref, m_quadSurfaces[i].getVertices());
+    }
+}
+
 //--------------------------------------------------------------
 void ofApp::draw(){
     if (m_surfacesLock) return;  // avoid drawing objects during initialization
@@ -362,7 +445,7 @@ void ofApp::draw(){
     {
         m_quadSurfaces[i].draw(m_fboSources[i].getSource().getTexture());
         
-        if (m_showTvFrame && !m_unifyScreen)
+        if (m_showTvFrame && !m_unifyScreen && (m_sourcesIds[i] == 0))
         {
             m_quadSurfaces[i].draw(m_tvFrame.getTexture(), true);
         }
@@ -405,6 +488,9 @@ void ofApp::draw(){
     // current song part
     ofDrawBitmapString("song part:", 240, 30);
     ofDrawBitmapString(to_string(getCurrentSongPartIdx()), 330, 30);
+    
+    // mapping setup name
+    ofDrawBitmapString("mapping: " + m_mappingSetups[m_mappingSetupIdx], 240, 520);
     
     // fps
     std::stringstream strmFps;
@@ -477,9 +563,13 @@ void ofApp::drawMappingSetup()
             ofSetColor(10, 250, 50);
             ofDrawBitmapString("x: delete", xc + QUAD_CORNER_HWIDTH, yc);
         }
+        ofDrawBitmapString("source: " + std::to_string(m_sourcesIds[i]), xc + QUAD_CORNER_HWIDTH, yc + 2 * QUAD_CORNER_HWIDTH);
         ofDrawRectangle(xc - QUAD_CORNER_HWIDTH, yc - QUAD_CORNER_HWIDTH, 2 * QUAD_CORNER_HWIDTH, 2 * QUAD_CORNER_HWIDTH);
     }
 
+    ofSetColor(255);
+    if (m_moveAllScreensTogether) ofSetColor(100, 255, 100);
+    ofDrawBitmapString("g: group screens handles", 200, 15);
     ofSetColor(255);
 }
 
@@ -494,6 +584,10 @@ void ofApp::saveMappingNodes()
     {
         settings.addTag("surface");
         settings.pushTag("surface", i);
+        
+        settings.addValue("source", (int)(m_sourcesIds[i]));
+        settings.addTag("vertices");
+        settings.pushTag("vertices");
         vector<Vec3> vertices = m_quadSurfaces[i].getVertices();
         for (int j = 0; j < vertices.size(); j++)
         {
@@ -503,17 +597,19 @@ void ofApp::saveMappingNodes()
             settings.addValue("y", int(vertices[j].y));
             settings.popTag();
         }
-        settings.popTag();
+        settings.popTag(); // vertices
+
+        settings.popTag(); // surface
     }
     settings.popTag();
-    settings.save("mapping.xml");
+    settings.save("mapping_" + m_mappingSetups[m_mappingSetupIdx] + ".xml");
 }
 
 //--------------------------------------------------------------
 void ofApp::loadMappingNodes()
 {
     ofxXmlSettings settings;
-    if (!settings.load("mapping.xml"))
+    if (!settings.load("mapping_" + m_mappingSetups[m_mappingSetupIdx] + ".xml"))
     {
         ofLogError() << "Failed to load mapping file (mapping.xml)";
         return;
@@ -521,10 +617,17 @@ void ofApp::loadMappingNodes()
     settings.pushTag("surfaces");
     int numberOfSurfaces = settings.getNumTags("surface");
     m_quadSurfaces.clear();
+    m_sourcesIds.clear();
     for (int i = 0; i < numberOfSurfaces; i++)
     {
         m_quadSurfaces.push_back(QuadSurface());
         settings.pushTag("surface", i);
+        
+        uint32_t source = settings.getValue("source", 0);
+        m_sourcesIds.push_back(source);
+        
+        settings.pushTag("vertices");
+        
         int numberOfVertices = settings.getNumTags("vertex");
         if (numberOfVertices != 4)
         {
@@ -537,10 +640,13 @@ void ofApp::loadMappingNodes()
             settings.pushTag("vertex", j);
             vertices[j].x = settings.getValue("x", 0);
             vertices[j].y = settings.getValue("y", 0);
-            settings.popTag();
+            settings.popTag(); // vertex
         }
         m_quadSurfaces[i].setVertices(vertices);
-        settings.popTag();
+        
+        settings.popTag(); // vertices
+        
+        settings.popTag(); // surface
     }
 }
 
@@ -548,10 +654,51 @@ void ofApp::loadMappingNodes()
 void ofApp::loadHwConfig() {
     ofxXmlSettings settings;
     string filePath = "settings.xml";
+    
+    map<int, string> midiInDevices = getMidiInDevices();
+    vector<int> attributedMidiInDevices;  // list devices already resolved to dispatch properly virtual devices with identical names
+    
     if (settings.load(filePath)) {
         settings.pushTag("settings");
+        
+        {
+            string deviceId = settings.getValue("midi_in", "default");
+            // resolve port
+            for (auto itr = midiInDevices.begin(); itr != midiInDevices.end(); ++itr) {
+                if (itr->second.find(deviceId) != std::string::npos)
+                {
+                    // found
+                    unsigned int index = std::distance(midiInDevices.begin(), itr);
+                    if (std::count(attributedMidiInDevices.begin(), attributedMidiInDevices.end(), index)) {
+                        continue;
+                    }
+                    attributedMidiInDevices.push_back(index);
+                    m_midiInputIdx = itr->first;
+                    ofLog() << "found sceno control input device " << itr->first << ", " << itr->second;
+                    break;
+                }
+            }
+        }
 
-        m_midiInputIdx = settings.getValue("midi_in", 0);
+        {
+            string deviceId = settings.getValue("keyboard_notes_midi_device_id", "default");
+            // resolve port
+            for (auto itr = midiInDevices.begin(); itr != midiInDevices.end(); ++itr) {
+                if (itr->second.find(deviceId) != std::string::npos)
+                {
+                    // found
+                    unsigned int index = std::distance(midiInDevices.begin(), itr);
+                    if (std::count(attributedMidiInDevices.begin(), attributedMidiInDevices.end(), index)) {
+                        continue;
+                    }
+                    attributedMidiInDevices.push_back(index);
+                    m_keyboardNotesMidiInputIdx = itr->first;
+                    ofLog() << "found keyboard midi input device " << itr->first << ", " << itr->second;
+                    break;
+                }
+            }
+        }
+
         if (settings.tagExists("songs_root_dir"))
         {
             m_songsRootDir = settings.getValue("songs_root_dir", "songs/");
@@ -711,6 +858,7 @@ bool isCommandConsumed(MidiCommand cmd)
 
 //--------------------------------------------------------------
 void ofApp::newMidiMessage(ofxMidiMessage& message) {
+    
     if (message.channel == 16)  // Program change message
     {
         m_loadNewSongIdx = message.value;
@@ -806,12 +954,28 @@ void ofApp::keyPressed(int key){
             if (m_quadMovedIdx >= 0 && m_surfacesLock == false)
             {
                 m_surfacesLock = true;
-                m_quadSurfaces.erase(std::next(m_quadSurfaces.begin(), m_quadMovedIdx));
+                m_quadSurfaces.erase(m_quadSurfaces.begin() + m_quadMovedIdx);
+                m_sourcesIds.erase(m_sourcesIds.begin() + m_quadMovedIdx);
+                m_quadMovedIdx = -1;
                 m_surfacesLock = false;
             }
             break;
+        case 's':
+            if (m_quadMovedIdx >= 0 && m_surfacesLock == false)
+            {
+                m_surfacesLock = true;
+                m_sourcesIds[m_quadMovedIdx] = (m_sourcesIds[m_quadMovedIdx] + 1) % 2;  // hard coded (TODO): currently two sources types
+                m_surfacesLock = false;
+            }
+            break;
+        case 'g':
+            m_moveAllScreensTogether = !m_moveAllScreensTogether;
         case 'r':
             m_tvFrameShader.load("shaders/default_150.vert", "shaders/cathodic.frag");
+            break;
+        case OF_KEY_RIGHT:
+            m_mappingSetupIdx = (m_mappingSetupIdx + 1) % m_mappingSetups.size();
+            m_reloadMappingNodesFromFile = true;
             break;
     }
 }
@@ -1032,6 +1196,7 @@ void ofApp::addSurface()
     vertices[3].y = 100;
     quadSurface.setVertices(vertices);
     m_quadSurfaces.push_back(quadSurface);
+    m_sourcesIds.push_back(0);  // default to video source
     auto& ref = m_fboSources.emplace_back();
     autoAllocateFbo(ref, quadSurface.getVertices());
     computeTexturePickers();
@@ -1085,4 +1250,31 @@ unsigned int ofApp::getCurrentSongPartIdx()
         currentSongPart = i + 1;
     }
     return currentSongPart;
+}
+
+
+std::map<int, std::string> ofApp::getMidiInDevices()
+{
+    ofxMidiIn testMidiIn;
+    auto devices = testMidiIn.getInPortList();
+    std::map<int, std::string> output;
+
+    const std::regex pattern(R"((.*) (\d+$))");
+    int port = 0;
+    for (auto device : devices)
+    {
+        // FAILS TO PARSE MACOS IAC DRIVER PROPERLY
+//        std::smatch m;
+//        std::regex_search(device, m, pattern);
+//        if (m.size() != 3)
+//        {
+//            continue;
+//        }
+//        output.insert({ std::atoi(m[2].str().c_str()), m[1].str() });
+
+        output.insert({port, device});
+        port += 1;
+    }
+
+    return output;
 }
