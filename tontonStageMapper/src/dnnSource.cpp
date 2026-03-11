@@ -76,7 +76,7 @@ void DnnSource::setup() {
 
     // neural network setup, bail out on error
     // the default model is edges2shoes and excepts [None, None, None, 3]
-    if(!pix2pixModel.load("model-85550_frz.pb")) {
+    if(!pix2pixModel.load("model-79587_frz_suits.pb")) {
         std::exit(EXIT_FAILURE);
     }
     
@@ -87,6 +87,10 @@ void DnnSource::setup() {
     pix2pixImgIn.allocate(256, 256, OF_IMAGE_COLOR);
     imgOut.allocate(256, 256, OF_IMAGE_COLOR);
     pix2pixImgOut.allocate(256, 256, OF_IMAGE_COLOR);
+    
+    //compositeImgOut.allocate(256, 256, OF_IMAGE_COLOR_ALPHA);
+    //fboMask.allocate(256, 256, GL_ALPHA);
+    fboOut.allocate(video.getWidth(), video.getHeight(), GL_RGBA);
 }
 
 void DnnSource::update() {
@@ -119,19 +123,43 @@ void DnnSource::update() {
         imgC = Mat(imgMask.getHeight(), imgMask.getWidth(), CV_8UC1, imgMask.getPixels().getData());
         resize(imgC, imgC, cv::Size(256, 256));
         cvtColor(imgC, imgCol, CV_GRAY2RGB);
+        imgCol = imgCol * 0.95f;
+        std::string index = std::to_string(idx);
+        idx += 1;
         toOf(imgCol, pix2pixImgIn);
+        //pix2pixImgIn.save("/tmp/" + index + ".png");
         auto pix2pixInput = ofxTF2::imageToTensor(pix2pixImgIn);
         auto pix2pixInputCast = cppflow::cast(pix2pixInput, TF_UINT8, TF_FLOAT);
-        pix2pixInputCast = cppflow::mul(pix2pixInputCast, cppflow::tensor({1/255.0f}));
+        pix2pixInputCast = cppflow::add(
+                                        cppflow::tensor({255.0f}),
+                                        cppflow::mul(pix2pixInputCast, cppflow::tensor({-1.0f}))
+        );
+        pix2pixInputCast = cppflow::add(
+                           cppflow::mul(pix2pixInputCast, cppflow::tensor({1/127.5f})),
+                           cppflow::tensor({-1.0f})
+        );
         pix2pixInputCast = cppflow::expand_dims(pix2pixInputCast, 0);
         std::vector<cppflow::tensor> pix2pixInputs;
         pix2pixInputs.push_back(pix2pixInputCast);
         auto vectorOfOutputTensors = pix2pixModel.runMultiModel(pix2pixInputs);
         pix2pixOutput = vectorOfOutputTensors[0];
-        pix2pixOutput = cppflow::mul(pix2pixOutput, cppflow::tensor({255.0f}));
+        pix2pixOutput = cppflow::mul(
+                        cppflow::add(pix2pixOutput, cppflow::tensor({1.0f})),
+                        cppflow::tensor({127.5f})
+        );
         auto outputMod = cppflow::cast(pix2pixOutput, TF_FLOAT, TF_UINT8);
         ofxTF2::tensorToImage(outputMod, pix2pixImgOut);
         pix2pixImgOut.update();
+        
+        /*fboMask.begin();
+        imgMask.draw(0, 0, 256, 256);
+        fboMask.end();*/
+        
+        // pix2pixImgOut.save("/tmp/aout_" + index + ".png");
+        fboOut.begin();
+        pix2pixImgOut.draw(0, 0, video.getWidth(), video.getHeight());
+        fboOut.end();
+        fboOut.getTexture().setAlphaMask(imgMask.getTexture());
     }
 }
 
@@ -139,14 +167,18 @@ void DnnSource::draw(int targetWidth, int targetHeight) {
     float w = targetWidth / 2.0;
     float h = targetHeight / 2.0;
     
+    // debug draw
+    
     // row 1
-    video.draw(0, 0, w, h);
+    /*video.draw(0, 0, w, h);
     imgMask.draw(w, 0, w, h);
 
     // row 2
-    // imgBackground.draw(w/2, h, w, h);
-    // imgOut.draw(w/2, h, w, h);
-    pix2pixImgOut.draw(w/2, h, w, h);
+    pix2pixImgOut.draw(0, h, w, h);
+    fboOut.draw(w, h, w, h);*/
+    
+    // standard draw
+    fboOut.draw(0, 0, 2 * w, 2 * h);
 
     ofDrawBitmapStringHighlight(ofToString((int)ofGetFrameRate()) + " fps", 4, 12);
 }

@@ -40,4 +40,9 @@ private:
     ofFbo pix2pixFbo;
     ofImage pix2pixImgIn;
     ofImage pix2pixImgOut;
+    
+    //ofImage compositeImgOut;
+    ofFbo   fboMask;
+    ofFbo   fboOut;
+    int idx = 0;
 };

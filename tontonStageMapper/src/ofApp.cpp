@@ -107,7 +107,7 @@ void ofApp::update(){
     if (m_loadNewSongIdx >= 0)
     {
         m_currentSongIndex = m_loadNewSongIdx;
-        ofLog() << "new song loaded: " << m_loadNewSongIdx;
+        ofLog() << "new song loaded: " << m_setlist[m_loadNewSongIdx];
         loadSong();
         m_loadNewSongIdx = -1;
     }
@@ -133,6 +133,7 @@ void ofApp::update(){
         else if (cmd.type == MidiCommandType::PLAY)
         {
             // start
+            ofLog() << "Starting playback";
             startVideoPlayback();
             cmd.consumed = true;
             m_isPlaying = true;
@@ -140,13 +141,45 @@ void ofApp::update(){
         else if (cmd.type == MidiCommandType::STOP)
         {
             m_tickCounter.restart();
+            ofLog() << "Stopping playback";
+            // For song_part_pc, do NOT restart tick counter here.
+            // Counter positioning is handled exclusively by JUMP_TO_PART.
+            // For legacy protocol, restart counter on stop (original behavior).
+            //if (m_timecodeProtocol == TIMECODE_LEGACY)
+            //{
+            //    m_tickCounter.restart();
+            //}
             m_isPlaying = false;
+            cmd.consumed = true;
+        }
+        else if (cmd.type == MidiCommandType::JUMP_TO_PART)
+        {
+            unsigned int partIdx = cmd.value;
+            if (partIdx < m_songEvents.size())
+            {
+                // Jump tick counter to the start of the target part.
+                m_tickCounter.forceTickValue(m_songEvents[partIdx].tick * m_ticksPerBeat);
+                // m_previousSongPartIdx = partIdx;
+                // m_extendSource = m_songEvents[partIdx].extendDisplay;
+                ofLog() << "[song_part_pc] Jumping to part " << partIdx
+                        << " (tick " << m_songEvents[partIdx].tick << ")";
+                if (m_isPlaying)
+                {
+                    m_videoClipSource.playVideo(getCurrentSongTimeMs() / 1000.0);
+                    //m_videoMultiClipSource.playVideos();
+                }
+            }
+            else
+            {
+                ofLogWarning() << "[song_part_pc] Invalid part index: " << partIdx
+                               << " (song has " << m_songEvents.size() << " parts)";
+            }
             cmd.consumed = true;
         }
     }
     
     // process incoming keyboard midi notes
-    uint32_t baseOffset = 4;
+    uint32_t baseOffset = 32;
     m_keyboardNoteColor.r = max<int>(0, m_keyboardNoteColor.r - baseOffset);
     m_keyboardNoteColor.g = max<int>(0, m_keyboardNoteColor.g - baseOffset);
     m_keyboardNoteColor.b = max<int>(0, m_keyboardNoteColor.b - baseOffset);
@@ -274,11 +307,7 @@ void ofApp::drawInScreen(int screenId, ofFbo& fbo, int currentSongPartIdx, int c
         ofBackground(50);
     }
     
-    if (m_allowDnn && m_toggleDnnButton)
-    {
-        m_dnnSource.draw(fbo.getWidth(), fbo.getHeight());
-    }
-    else if (m_isPlaying)
+    if (m_isPlaying)
     {
         bool drawn = false;
         if (m_videoLoaded)
@@ -301,11 +330,12 @@ void ofApp::drawInScreen(int screenId, ofFbo& fbo, int currentSongPartIdx, int c
 
             int clipListIndex = (int)(clipIdx - tickOffset) % m_songEvents[currentSongPartIdx].clips.size();
             int clipIndex = m_songEvents[currentSongPartIdx].clips[clipListIndex].index;
+            uint32_t fps = m_songEvents[currentSongPartIdx].clips[clipListIndex].fps;
             unsigned int tickStart = m_songEvents[currentSongPartIdx].clips[clipListIndex].tickStart;
             unsigned int tickEnd = m_songEvents[currentSongPartIdx].clips[clipListIndex].tickEnd;
             if (clipIndex >= 0 && currentTick >= tickStart && currentTick < tickEnd)
             {
-                m_videoMultiClipSource.draw(clipIndex, fbo.getWidth(), fbo.getHeight());
+                m_videoMultiClipSource.draw(clipIndex, fbo.getWidth(), fbo.getHeight(), fps);
                 drawn = true;
             }
             
@@ -334,6 +364,11 @@ void ofApp::drawInScreen(int screenId, ofFbo& fbo, int currentSongPartIdx, int c
         m_defaultShader.setUniform1i("screenId", screenId);
         ofDrawRectangle(0, 0, fbo.getWidth(), fbo.getHeight());
         m_defaultShader.end();
+    }
+    
+    if (m_allowDnn && m_toggleDnnButton)
+    {
+        m_dnnSource.draw(fbo.getWidth(), fbo.getHeight());
     }
     
     fbo.end();
@@ -705,6 +740,23 @@ void ofApp::loadHwConfig() {
             ofLogNotice() << "config: songs_root_dir = " << m_songsRootDir;
         }
         m_allowDnn = settings.getValue("allow_dnn", 0) == 1;
+
+        // timecode protocol: "legacy" (default) or "song_part_pc"
+        string protocol = settings.getValue("timecode_protocol", "legacy");
+        if (protocol == "song_part_pc")
+        {
+            m_timecodeProtocol = TIMECODE_SONG_PART_PC;
+            m_songPartPcSongChannel = settings.getValue("song_channel", 16);
+            m_songPartPcPartChannel = settings.getValue("part_channel", 15);
+            ofLogNotice() << "config: timecode_protocol = song_part_pc"
+                          << ", song_channel = " << m_songPartPcSongChannel
+                          << ", part_channel = " << m_songPartPcPartChannel;
+        }
+        else
+        {
+            m_timecodeProtocol = TIMECODE_LEGACY;
+            ofLogNotice() << "config: timecode_protocol = legacy";
+        }
 //        m_videoStartDelayMs = settings.getValue("video_start_delay_ms", 0);
 //        if (settings.tagExists("video_speed_change_delay_ms"))
 //        {
@@ -756,17 +808,17 @@ void ofApp::loadSong()
     string songName = m_setlist[m_currentSongIndex];
 
     m_videoLoaded = false;
-    if (ofFile(m_songsRootDir + songName + "/export/clip/clip.mp4").exists())
+    if (ofFile(m_songsRootDir + songName + "/clip/clip.mp4").exists())
     {
-        m_videoClipSource.loadVideo(m_songsRootDir + songName + "/export/clip/clip.mp4");
+        m_videoClipSource.loadVideo(m_songsRootDir + songName + "/clip/clip.mp4");
         m_videoLoaded = true;
-        ofLogNotice() << "Loaded video clip: " << m_songsRootDir + songName + "/export/clip/clip.mp4";
+        ofLogNotice() << "Loaded video clip: " << m_songsRootDir + songName + "/clip/clip.mp4";
     }
 
     m_songEvents.clear();
 
     ofxXmlSettings settings;
-    string filePath = m_songsRootDir + songName + "/export/structure.xml";
+    string filePath = m_songsRootDir + songName + "/structure.xml";
     if (settings.load(filePath)) {
         settings.pushTag("structure");
         settings.pushTag("songparts");
@@ -783,6 +835,11 @@ void ofApp::loadSong()
                 e.tick = nextTick;
                 nextTick += settings.getValue("tick_len", 0);
             }
+            else if (settings.tagExists("length", 0))
+            {
+                e.tick = nextTick;
+                nextTick += settings.getValue("length", 0);
+            }
             else
             {
                 e.tick = settings.getValue("tick", 0);
@@ -798,6 +855,7 @@ void ofApp::loadSong()
                 for (int j = 0; j < numberOfClips; j++)
                 {
                     settings.pushTag("clip", j);
+                    uint32_t fps = settings.getValue("fps", 2);
                     string file = settings.getValue("file", "");
                     if (file.size() == 0) continue;
                     if (std::count(m_videoClipFiles.begin(), m_videoClipFiles.end(), file) == 0)
@@ -806,6 +864,7 @@ void ofApp::loadSong()
                     }
                     ClipInfo clipInfo;
                     clipInfo.name = file;
+                    clipInfo.fps = fps;
                     
                     clipInfo.index = getFirstOccurenceIndex(m_videoClipFiles, file);
                     
@@ -845,7 +904,7 @@ void ofApp::loadSong()
     // load video clips
     if (m_videoClipFiles.size() > 0)
     {
-        string clipsRootDir = m_songsRootDir + songName + "/export/clips/";
+        string clipsRootDir = m_songsRootDir + songName + "/clips/";
         m_videoMultiClipSource.loadVideos(clipsRootDir, m_videoClipFiles);
     }
     m_previousSongPartIdx = 0;
@@ -858,71 +917,116 @@ bool isCommandConsumed(MidiCommand cmd)
 
 //--------------------------------------------------------------
 void ofApp::newMidiMessage(ofxMidiMessage& message) {
-    
-    if (message.channel == 16)  // Program change message
+    ofLog() << "incoming MIDI on ch " << message.channel << " with value " << message.value;
+
+    if (m_timecodeProtocol == TIMECODE_SONG_PART_PC)
     {
-        m_loadNewSongIdx = message.value;
-    }
-    else if (message.channel == 15) // Command message
-    {
-        if (message.value == 1)
+        // ── Song/Part PC protocol ────────────────────────────
+        // MIDI Start (0xFA) → play, MIDI Stop (0xFC) → stop
+        // PC on song_channel → load song, PC on part_channel → jump to part
+
+        if (message.status == MIDI_START)
         {
             MidiCommand cmd;
             cmd.type = MidiCommandType::PLAY;
             cmd.complete = true;
             m_incomingMidiCommands.push_back(cmd);
-            ofLog() << "received midi command: play";
+            ofLog() << "[song_part_pc] received MIDI Start → play (counter reset)";
         }
-        else if (message.value == 2)
+        else if (message.status == MIDI_STOP)
         {
-            // stop
             MidiCommand cmd;
             cmd.type = MidiCommandType::STOP;
             cmd.complete = true;
             m_incomingMidiCommands.push_back(cmd);
-            ofLog() << "received midi command: stop";
+            ofLog() << "[song_part_pc] received MIDI Stop → stop";
         }
-        else if (message.value == 3)
+        else if (message.status == MIDI_PROGRAM_CHANGE && message.channel == m_songPartPcSongChannel)
         {
-            // go to tick message
+            m_loadNewSongIdx = message.value;
+            ofLog() << "[song_part_pc] received song index PC: " << message.value;
+        }
+        else if (message.status == MIDI_PROGRAM_CHANGE && message.channel == m_songPartPcPartChannel)
+        {
             MidiCommand cmd;
-            cmd.type = MidiCommandType::GO_TO_TICK;
-            cmd.value = 0;
-            cmd.complete = false;
-            cmd.packetCount = 0;
+            cmd.type = MidiCommandType::JUMP_TO_PART;
+            cmd.value = message.value;
+            cmd.complete = true;
             m_incomingMidiCommands.push_back(cmd);
-            ofLog() << "received midi command: go to tick";
+            ofLog() << "[song_part_pc] received part index PC: " << message.value;
         }
-    }
-    else if (message.channel == 14) // tick value message
-    {
-        if (m_incomingMidiCommands.size() <= 0) return;
-        if (m_incomingMidiCommands.back().type != MidiCommandType::GO_TO_TICK) return;
-        if (m_incomingMidiCommands.back().complete) return;
-        if (m_incomingMidiCommands.back().packetCount >= 2) return;
-
-        if (m_incomingMidiCommands.back().packetCount == 0)
+        else if (message.status == MIDI_TIME_CLOCK)
         {
-            m_incomingMidiCommands.back().value = message.value;
+            m_tickCounter.addTick();
         }
-        else if (m_incomingMidiCommands.back().packetCount == 1)
-        {
-            m_incomingMidiCommands.back().value += 128 * message.value;
-            m_incomingMidiCommands.back().complete = true;
-        }
-        m_incomingMidiCommands.back().packetCount += 1;
-
     }
     else
     {
-        // todo handle ticks and use them inside tickCounter
-        m_tickCounter.addTick();
+        // ── Legacy protocol ──────────────────────────────────
+        // PC on ch16 → song index, PC on ch15 → command, PC on ch14 → tick data
+
+        if (message.channel == 16)  // Program change message
+        {
+            m_loadNewSongIdx = message.value;
+        }
+        else if (message.channel == 15) // Command message
+        {
+            if (message.value == 1)
+            {
+                MidiCommand cmd;
+                cmd.type = MidiCommandType::PLAY;
+                cmd.complete = true;
+                m_incomingMidiCommands.push_back(cmd);
+                ofLog() << "received midi command: play";
+            }
+            else if (message.value == 2)
+            {
+                // stop
+                MidiCommand cmd;
+                cmd.type = MidiCommandType::STOP;
+                cmd.complete = true;
+                m_incomingMidiCommands.push_back(cmd);
+                ofLog() << "received midi command: stop";
+            }
+            else if (message.value == 3)
+            {
+                // go to tick message
+                MidiCommand cmd;
+                cmd.type = MidiCommandType::GO_TO_TICK;
+                cmd.value = 0;
+                cmd.complete = false;
+                cmd.packetCount = 0;
+                m_incomingMidiCommands.push_back(cmd);
+                ofLog() << "received midi command: go to tick";
+            }
+        }
+        else if (message.channel == 14) // tick value message
+        {
+            if (m_incomingMidiCommands.size() <= 0) return;
+            if (m_incomingMidiCommands.back().type != MidiCommandType::GO_TO_TICK) return;
+            if (m_incomingMidiCommands.back().complete) return;
+            if (m_incomingMidiCommands.back().packetCount >= 2) return;
+
+            if (m_incomingMidiCommands.back().packetCount == 0)
+            {
+                m_incomingMidiCommands.back().value = message.value;
+            }
+            else if (m_incomingMidiCommands.back().packetCount == 1)
+            {
+                m_incomingMidiCommands.back().value += 128 * message.value;
+                m_incomingMidiCommands.back().complete = true;
+            }
+            m_incomingMidiCommands.back().packetCount += 1;
+        }
+        else
+        {
+            // clock ticks
+            m_tickCounter.addTick();
+        }
     }
     
-    // clear incoming midi commands vector
+    // clear consumed midi commands
     remove_if(m_incomingMidiCommands.begin(), m_incomingMidiCommands.end(), isCommandConsumed);
-    
-    // TODO : pass bpm and visual program change info as midi messages?
 }
 
 //--------------------------------------------------------------

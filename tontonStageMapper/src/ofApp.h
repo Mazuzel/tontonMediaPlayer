@@ -26,7 +26,13 @@
 enum MidiCommandType {
     PLAY=0,
     STOP=1,
-    GO_TO_TICK=2
+    GO_TO_TICK=2,
+    JUMP_TO_PART=3
+};
+
+enum TimecodeProtocol {
+    TIMECODE_LEGACY = 0,
+    TIMECODE_SONG_PART_PC = 1
 };
 
 struct MidiCommand {
@@ -165,6 +171,11 @@ private:
     
     // incoming midi commands
     std::vector<MidiCommand> m_incomingMidiCommands;
+    
+    // timecode protocol
+    TimecodeProtocol m_timecodeProtocol = TIMECODE_LEGACY;
+    int m_songPartPcSongChannel = 16;  // MIDI channel (1-indexed) for song index PCs
+    int m_songPartPcPartChannel = 15;  // MIDI channel (1-indexed) for part index PCs
     
     // video monitoring
     float m_measuredVideoDelayMs = 0.0;

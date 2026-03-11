@@ -9,12 +9,13 @@ struct shaderEvent {
 	long tick; // tick at which the part triggers
 	float bpm;
 	string shader;
+    bool textureInput;
 };
 
 class ShadersSource {
 public:
 	void setup(std::vector<songEvent> songEvents);
-	void draw(int targetWidth, int targetHeight, int ticks, float time, int screenId);
+	void draw(int targetWidth, int targetHeight, int ticks, float time, int screenId /*, ofTexture* tex*/);
     ofShader* getCurrentShader(int ticks);
 
 private:

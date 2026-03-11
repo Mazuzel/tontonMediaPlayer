@@ -9,7 +9,7 @@ public:
     void setup(string path);
     void play();
     void update();
-    void draw(int width, int height);
+    void draw(int width, int height, uint32_t fps);
     void release();
 
 private:

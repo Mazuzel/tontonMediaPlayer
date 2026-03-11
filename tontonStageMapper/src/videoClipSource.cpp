@@ -84,7 +84,7 @@ void VideoClipSource::loadVideo(std::string videoPath) {
 void VideoClipSource::playVideo(float initTime) {
 	float duration = m_videoPlayer.getDuration();
 	float pct = initTime / duration;
-	ofLog() << "duration:" << duration << ", pct:" << pct;
+	// ofLog() << "duration:" << duration << ", pct:" << pct;
 	m_videoPlayer.play();
 	if (pct > 0.0)
 	{

@@ -15,7 +15,7 @@ void Clip::update()
     
 }
 
-void Clip::draw(int width, int height)
+void Clip::draw(int width, int height, uint32_t fps)
 {
     
 }

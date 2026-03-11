@@ -57,13 +57,13 @@ void VideoMultiClipSource::playVideos() {
 
 // No need to take care of fbo.begin() and fbo.end() here.
 // All within draw() is being rendered into fbo;
-void VideoMultiClipSource::draw(unsigned int videoIndex, int targetWidth, int targetHeight) {
+void VideoMultiClipSource::draw(unsigned int videoIndex, int targetWidth, int targetHeight, uint32_t fps) {
     // Fill FBO with our rects
     ofSetColor(255);
 
     if (m_isPlaying)
     {
-        m_clips[videoIndex]->draw(targetWidth, targetHeight);
+        m_clips[videoIndex]->draw(targetWidth, targetHeight, fps);
     }
 }
 

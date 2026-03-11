@@ -18,7 +18,7 @@ void VideoClip::update()
     m_player.update();
 }
 
-void VideoClip::draw(int width, int height)
+void VideoClip::draw(int width, int height, uint32_t fps)
 {
     m_player.draw(0, 0, width, height);
 }

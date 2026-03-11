@@ -9,7 +9,7 @@ class VideoMultiClipSource {
 public:
     void setup();
     void update();
-    void draw(unsigned int videoIndex, int targetWidth, int targetHeight);
+    void draw(unsigned int videoIndex, int targetWidth, int targetHeight, uint32_t fps);
 
     void closeVideos();
     void loadVideos(std::string videoDirectory, std::vector<std::string> videoFiles);

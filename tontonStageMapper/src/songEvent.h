@@ -5,6 +5,7 @@ struct ClipInfo {
     unsigned int index;
     unsigned int tickStart;
     unsigned int tickEnd;
+    uint32_t fps;
 };
 
 struct songEvent {

@@ -10,6 +10,7 @@ void ShadersSource::setup(std::vector<songEvent> songEvents)
         shaderEvent e;
         e.tick = event.tick;
         e.bpm = event.bpm;
+        // e.textureInput = event.textureInput;
         if (m_shaders.find(event.shader) != m_shaders.end()) {
             // shader already loaded
             e.shader = event.shader;
@@ -42,7 +43,7 @@ void ShadersSource::draw(int targetWidth, int targetHeight, int ticks, float tim
     while (m_currentSongPartIndex < m_events.size() && ticks >= m_events[m_currentSongPartIndex + 1].tick)
     {
         m_currentSongPartIndex += 1;
-        ofLog() << "song part index +1! --> " << m_currentSongPartIndex;
+        ofLog() << "playback switched automatically to song part " << m_currentSongPartIndex;
     }
 
     if (m_currentSongPartIndex > m_events.size() -1) return;
@@ -67,7 +68,7 @@ ofShader* ShadersSource::getCurrentShader(int ticks)
     while (m_currentSongPartIndex < m_events.size() && ticks >= m_events[m_currentSongPartIndex + 1].tick)
     {
         m_currentSongPartIndex += 1;
-        ofLog() << "song part index +1! --> " << m_currentSongPartIndex;
+        ofLog() << "playback switched automatically to song part " << m_currentSongPartIndex;
     }
 
     if (m_currentSongPartIndex > m_events.size() -1) return nullptr;
