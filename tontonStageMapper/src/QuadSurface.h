@@ -1,10 +1,12 @@
 #pragma once
 
 #include "ofMain.h"
-#include "HomographyHelper.h"
 #include "Vec2.h"
 #include "Vec3.h"
 
+// Number of subdivisions along each edge of the quad.
+// Higher values give smoother texture mapping on deformed quads.
+#define QUAD_SUBDIVISIONS 16
 
 class QuadSurface {
 	public:
@@ -29,9 +31,13 @@ class QuadSurface {
 		ofRectangle getMeshBoundingBox();
 
 	private:
-		void calculateHomography();
-		float _matrix[16];
+		/// Rebuild the subdivided mesh from corner data.
+		void rebuildMesh();
+
+		Vec3 _corners[4];      ///< Corner vertices: TL, TR, BR, BL
+		Vec2 _texCorners[4];   ///< Corner tex coords matching _corners order
+
 		bool _perspectiveWarping;
-		ofMesh _meshCache;
-		ofMesh mesh;
+		ofMesh mesh;            ///< Subdivided mesh with custom tex coords
+		ofMesh _meshOverride;   ///< Subdivided mesh with normalized (0-1) tex coords
 };

@@ -10,13 +10,13 @@ QuadSurface::~QuadSurface(){
 }
 
 void QuadSurface::setup(){
-	// Create 4 points for the 2 triangles
+	// Create 4 corner points: TL, TR, BR, BL
 	Vec3 p1 = Vec3(100, 100, 0.0f);
-	Vec3 p4 = Vec3(100, 880, 0.0f);
-	Vec3 p3 = Vec3(1720, 880, 0.0f);
 	Vec3 p2 = Vec3(1720, 100, 0.0f);
+	Vec3 p3 = Vec3(1720, 880, 0.0f);
+	Vec3 p4 = Vec3(100, 880, 0.0f);
 
-	// Create 4 point for the texture coordinates
+	// Create 4 texture coordinates matching the corners
 	Vec2 t1 = Vec2(0.0f, 0.0f);
 	Vec2 t2 = Vec2(1.0f, 0.0f);
 	Vec2 t3 = Vec2(1.0f, 1.0f);
@@ -28,100 +28,94 @@ void QuadSurface::setup(){
 void QuadSurface::setup(Vec3 p1, Vec3 p2, Vec3 p3, Vec3 p4,
 						Vec2 t1, Vec2 t2, Vec2 t3, Vec2 t4)
 {
-	// Clear mesh
+	// Store corner data: [0]=TL, [1]=TR, [2]=BR, [3]=BL
+	_corners[0] = p1;
+	_corners[1] = p2;
+	_corners[2] = p3;
+	_corners[3] = p4;
+
+	_texCorners[0] = t1;
+	_texCorners[1] = t2;
+	_texCorners[2] = t3;
+	_texCorners[3] = t4;
+
+	rebuildMesh();
+}
+
+// ---------------------------------------------------------------------------
+// Rebuild the subdivided mesh from the 4 corner vertices and tex coords.
+// Instead of 2 triangles (which produce the diagonal seam artifact on
+// deformed quads), we create an NxN grid of sub-quads whose positions
+// and texture coordinates are bilinearly interpolated from the corners.
+// ---------------------------------------------------------------------------
+void QuadSurface::rebuildMesh(){
 	mesh.clear();
+	_meshOverride.clear();
 
-	// Create a surface with the points
-	mesh.addVertex(p1.toOf());
-	mesh.addVertex(p2.toOf());
-	mesh.addVertex(p3.toOf());
-	mesh.addVertex(p4.toOf());
+	const int N = QUAD_SUBDIVISIONS;
+	const int res = N + 1; // number of vertices along each edge
 
-	// Add 2 triangles
-	mesh.addTriangle(0, 2, 3);
-	mesh.addTriangle(0, 1, 2);
+	for(int j = 0; j <= N; ++j){
+		float v = static_cast<float>(j) / N;
+		for(int i = 0; i <= N; ++i){
+			float u = static_cast<float>(i) / N;
 
-	// Add texture coordinates
-	mesh.addTexCoord(t1.toOf());
-	mesh.addTexCoord(t2.toOf());
-	mesh.addTexCoord(t3.toOf());
-	mesh.addTexCoord(t4.toOf());
-	
-	_meshCache = mesh;
-	calculateHomography();
+			float w00 = (1.0f - u) * (1.0f - v);
+			float w10 = u * (1.0f - v);
+			float w11 = u * v;
+			float w01 = (1.0f - u) * v;
+
+			// Bilinear interpolation of vertex positions
+			glm::vec3 pos(
+				w00 * _corners[0].x + w10 * _corners[1].x + w11 * _corners[2].x + w01 * _corners[3].x,
+				w00 * _corners[0].y + w10 * _corners[1].y + w11 * _corners[2].y + w01 * _corners[3].y,
+				0.0f);
+			mesh.addVertex(pos);
+			_meshOverride.addVertex(pos);
+
+			// Bilinear interpolation of custom texture coordinates
+			glm::vec2 tc(
+				w00 * _texCorners[0].x + w10 * _texCorners[1].x + w11 * _texCorners[2].x + w01 * _texCorners[3].x,
+				w00 * _texCorners[0].y + w10 * _texCorners[1].y + w11 * _texCorners[2].y + w01 * _texCorners[3].y);
+			mesh.addTexCoord(tc);
+
+			// Override tex coords are simply (u, v) → full 0-1 range
+			_meshOverride.addTexCoord(glm::vec2(u, v));
+		}
+	}
+
+	// Generate triangle indices for the grid
+	for(int j = 0; j < N; ++j){
+		for(int i = 0; i < N; ++i){
+			int idx = j * res + i;
+			// First triangle of the sub-quad
+			mesh.addTriangle(idx, idx + 1, idx + res + 1);
+			_meshOverride.addTriangle(idx, idx + 1, idx + res + 1);
+			// Second triangle of the sub-quad
+			mesh.addTriangle(idx, idx + res + 1, idx + res);
+			_meshOverride.addTriangle(idx, idx + res + 1, idx + res);
+		}
+	}
 }
 
 void QuadSurface::draw(ofTexture& texture, bool overrideTexCoords){
-	if (!texture.isAllocated())
-	{
+	if(!texture.isAllocated()){
 		return;
 	}
 
-	if(_perspectiveWarping){
-		bool meshChanged = false;
-		
-		if(
-			mesh.getVertices()[0] != _meshCache.getVertices()[0] ||
-			mesh.getVertices()[1] != _meshCache.getVertices()[1] ||
-			mesh.getVertices()[2] != _meshCache.getVertices()[2] ||
-			mesh.getVertices()[3] != _meshCache.getVertices()[3])
-		{
-			meshChanged = true;
-		}
-		
-		if(meshChanged){
-			calculateHomography();
-			_meshCache = mesh;
-		}
-		
-		ofRectangle box = getMeshBoundingBox();
-		ofMesh m = mesh;
-        if (overrideTexCoords)
-        {
-            m.setTexCoord(0, Vec2(0.0f, 0.0f).toOf());
-            m.setTexCoord(1, Vec2(1.0f, 0.0f).toOf());
-            m.setTexCoord(2, Vec2(1.0f, 1.0f).toOf());
-            m.setTexCoord(3, Vec2(0.0f, 1.0f).toOf());
-        }
-		
-//		m.setVertex(0, Vec3(0, 0, 0).toOf());
-//		m.setVertex(1, Vec3(box.width, 0, 0).toOf());
-//		m.setVertex(2, Vec3(box.width, box.height, 0).toOf());
-//		m.setVertex(3, Vec3(0, box.height, 0).toOf());
-		
-		ofPushMatrix();
-		if(true){
-            bool normalizedTexCoords = ofGetUsingNormalizedTexCoords();
-			ofEnableNormalizedTexCoords();
-			
-			glMultMatrixf(_matrix);
-			texture.bind();
-			m.draw();
-			texture.unbind();
-			
-			if(!normalizedTexCoords){
-				ofDisableNormalizedTexCoords();
-			}
-		}
-		ofPopMatrix();
+	bool normalizedTexCoords = ofGetUsingNormalizedTexCoords();
+	ofEnableNormalizedTexCoords();
+
+	texture.bind();
+	if(overrideTexCoords){
+		_meshOverride.draw();
 	}else{
-		bool normalizedTexCoords = ofGetUsingNormalizedTexCoords();
-		ofEnableNormalizedTexCoords();
-		
-		ofPushStyle();
-		ofSetColor(255, 255, 255);
-	
-		//fbo.getTexture().bind();
-		texture.bind();
 		mesh.draw();
-		//fbo.getTexture().unbind();
-		texture.unbind();
-		
-		ofPopStyle();
-		
-		if(!normalizedTexCoords){
-			ofDisableNormalizedTexCoords();
-		}
+	}
+	texture.unbind();
+
+	if(!normalizedTexCoords){
+		ofDisableNormalizedTexCoords();
 	}
 }
 
@@ -129,12 +123,10 @@ void QuadSurface::setVertices(std::vector<Vec3> v){
 	if(v.size() != 4){
 		throw runtime_error("Wrong number of vertices");
 	}
-	
 	for(int i = 0; i < 4; ++i){
-		mesh.setVertex(i, v[i].toOf());
+		_corners[i] = v[i];
 	}
-	
-	std::vector<Vec3> vertices = Vec3::fromOf(mesh.getVertices());
+	rebuildMesh();
 }
 
 void QuadSurface::setTexCoords(std::vector<Vec2> t){
@@ -142,58 +134,34 @@ void QuadSurface::setTexCoords(std::vector<Vec2> t){
 		throw runtime_error("Wrong number of vertices");
 	}
 	for(int i = 0; i < 4; ++i){
-		mesh.setTexCoord(i, t[i].toOf());
+		_texCorners[i] = t[i];
 	}
+	rebuildMesh();
 }
 
 Vec2 QuadSurface::getTexCoord(int index){
 	if(index > 3){
 		throw runtime_error("Texture coordinate index out of bounds.");
 	}
-
-	return Vec2(
-		mesh.getTexCoord(index).x,
-		mesh.getTexCoord(index).y);
+	return _texCorners[index];
 }
 
 std::vector<Vec3> QuadSurface::getVertices(){
-	return Vec3::fromOf(mesh.getVertices());
+	std::vector<Vec3> v;
+	v.reserve(4);
+	for(int i = 0; i < 4; ++i){
+		v.push_back(_corners[i]);
+	}
+	return v;
 }
 
 std::vector<Vec2> QuadSurface::getTexCoords(){
-	return Vec2::fromOf(mesh.getTexCoords());
-}
-
-void QuadSurface::calculateHomography(){
-	float src[4][2];
-    float dst[4][2];
-	
-	ofRectangle box = getMeshBoundingBox();
-	
-	src[0][0] = 0;
-    src[0][1] = 0;
-    src[1][0] = box.width;
-    src[1][1] = 0;
-    src[2][0] = box.width;
-    src[2][1] = box.height;
-    src[3][0] = 0;
-    src[3][1] = box.height;
-	
-	Vec3 p0(mesh.getVertex(0).x, mesh.getVertex(0).y, mesh.getVertex(0).z);
-	Vec3 p1(mesh.getVertex(1).x, mesh.getVertex(1).y, mesh.getVertex(1).z);
-	Vec3 p2(mesh.getVertex(2).x, mesh.getVertex(2).y, mesh.getVertex(2).z);
-	Vec3 p3(mesh.getVertex(3).x, mesh.getVertex(3).y, mesh.getVertex(3).z);
-
-	dst[0][0] = p0.x;
-	dst[0][1] = p0.y;
-	dst[1][0] = p1.x;
-	dst[1][1] = p1.y;
-    dst[2][0] = p2.x;
-	dst[2][1] = p2.y;
-	dst[3][0] = p3.x;
-	dst[3][1] = p3.y;
-	
-    HomographyHelper::findHomography(src, dst, _matrix);
+	std::vector<Vec2> t;
+	t.reserve(4);
+	for(int i = 0; i < 4; ++i){
+		t.push_back(_texCorners[i]);
+	}
+	return t;
 }
 
 void QuadSurface::setPerspectiveWarping(bool b){
@@ -209,25 +177,13 @@ ofRectangle QuadSurface::getMeshBoundingBox(){
 	float minY = 10000.0f;
 	float maxX = 0.0f;
 	float maxY = 0.0f;
-	
-	for(int i = 0; i < mesh.getVertices().size(); ++i){
-		if(mesh.getVertices()[i].x < minX){
-			minX = mesh.getVertices()[i].x;
-		}
-		
-		if(mesh.getVertices()[i].y < minY){
-			minY = mesh.getVertices()[i].y;
-		}
-		
-		if(mesh.getVertices()[i].x > maxX){
-			maxX = mesh.getVertices()[i].x;
-		}
-		
-		if(mesh.getVertices()[i].y > maxY){
-			maxY = mesh.getVertices()[i].y;
-		}
+
+	for(int i = 0; i < 4; ++i){
+		if(_corners[i].x < minX) minX = _corners[i].x;
+		if(_corners[i].y < minY) minY = _corners[i].y;
+		if(_corners[i].x > maxX) maxX = _corners[i].x;
+		if(_corners[i].y > maxY) maxY = _corners[i].y;
 	}
-	
-	ofRectangle boundingBox = ofRectangle(ofPoint(minX, minY), ofPoint(maxX, maxY));
-	return boundingBox;
+
+	return ofRectangle(ofPoint(minX, minY), ofPoint(maxX, maxY));
 }
