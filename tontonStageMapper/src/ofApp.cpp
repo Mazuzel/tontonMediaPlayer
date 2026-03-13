@@ -194,16 +194,16 @@ void ofApp::update(){
                 uint32_t green = (100 + 5 * message.value) % 255;
                 uint32_t blue = (255 - 3 * message.value) % 255;
                 
-                m_keyboardNoteColor.r = min<int>(255, m_keyboardNoteColor.r + red);
-                m_keyboardNoteColor.g = min<int>(255, m_keyboardNoteColor.g + green);
-                m_keyboardNoteColor.b = min<int>(255, m_keyboardNoteColor.b + blue);
+                m_keyboardNoteColor.r = std::min<int>(255, m_keyboardNoteColor.r + red);
+                m_keyboardNoteColor.g = std::min<int>(255, m_keyboardNoteColor.g + green);
+                m_keyboardNoteColor.b = std::min<int>(255, m_keyboardNoteColor.b + blue);
             }
             else if (message.status == MIDI_NOTE_OFF)
             {
                 uint32_t offset = 64;
-                m_keyboardNoteColor.r = max<int>(0, m_keyboardNoteColor.r - offset);
-                m_keyboardNoteColor.g = max<int>(0, m_keyboardNoteColor.g - offset);
-                m_keyboardNoteColor.b = max<int>(0, m_keyboardNoteColor.b - offset);
+                m_keyboardNoteColor.r = std::max<int>(0, m_keyboardNoteColor.r - offset);
+                m_keyboardNoteColor.g = std::max<int>(0, m_keyboardNoteColor.g - offset);
+                m_keyboardNoteColor.b = std::max<int>(0, m_keyboardNoteColor.b - offset);
             }
             msgCount += 1;
             if (msgCount > 10) {
@@ -419,10 +419,10 @@ void ofApp::computeTexturePickers()
         y0 = (y0 - minY) / (maxY - minY); // * m_extendedFboSource.getHeight();
         y1 = (y1 - minY) / (maxY - minY); // * m_extendedFboSource.getHeight();
         
-        x0 = max(0.0f, x0);
-        x1 = min(1.0f, x1);
-        y0 = max(0.0f, y0);
-        y1 = min(1.0f, y1);
+        x0 = std::max(0.0f, x0);
+        x1 = std::min(1.0f, x1);
+        y0 = std::max(0.0f, y0);
+        y1 = std::min(1.0f, y1);
         
         // dummy inverse perspective transform (replace texture with normalized vertex, and vice versa)
         auto& ref = m_texturePickers.emplace_back();
@@ -1313,11 +1313,11 @@ ofVec2f ofApp::translateMouseCoordToMappingFbo(ofVec2f mouse)
     int xCoordInMappingFbo = (mouse.x - SCENO_VIEW_X) * m_fboMapping.getWidth() / (ofGetWidth() - SCENO_VIEW_X);
     int yCoordInMappingFbo = (mouse.y - SCENO_VIEW_Y) * m_fboMapping.getHeight() / (ofGetHeight() - SCENO_VIEW_Y);
 
-    xCoordInMappingFbo = min(xCoordInMappingFbo, int(m_fboMapping.getWidth()));
-    xCoordInMappingFbo = max(xCoordInMappingFbo, 0);
+    xCoordInMappingFbo = std::min(xCoordInMappingFbo, int(m_fboMapping.getWidth()));
+    xCoordInMappingFbo = std::max(xCoordInMappingFbo, 0);
 
-    yCoordInMappingFbo = min(yCoordInMappingFbo, int(m_fboMapping.getHeight()));
-    yCoordInMappingFbo = max(yCoordInMappingFbo, 0);
+    yCoordInMappingFbo = std::min(yCoordInMappingFbo, int(m_fboMapping.getHeight()));
+    yCoordInMappingFbo = std::max(yCoordInMappingFbo, 0);
     
     return ofVec2f(xCoordInMappingFbo, yCoordInMappingFbo);
 }

@@ -1,6 +1,7 @@
 # pragma once
 
 #include <tuple>
+#include <cmath>
 
 namespace Tonton {
 namespace Utils {

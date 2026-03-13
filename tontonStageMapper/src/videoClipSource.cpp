@@ -45,7 +45,7 @@ void VideoClipSource::update(bool resync, float currentSongTimeMs, float& measur
 			}
 			else
 			{
-				float delayCaped = min(100.0, max(-100.0, double(measuredDelayMs)));
+				float delayCaped = std::min(100.0, max(-100.0, double(measuredDelayMs)));
 				delayCaped -= m_speedChangeDelayMs;
 				float newSpeed = 1.0 - delayCaped / 2800.0; // heuristic to provide slight overshoot and try to achieve better value when stopping
 				if (newSpeed > 1.0 && newSpeed < 1.01)
