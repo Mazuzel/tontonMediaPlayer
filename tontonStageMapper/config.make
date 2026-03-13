@@ -65,7 +65,10 @@ WITH_DNN_SOURCE = 0
 #
 #   Note: Leave a leading space when adding list items with the += operator
 ################################################################################
-# PROJECT_EXCLUSIONS =
+# Exclude OpenCV addons when DNN support is disabled
+ifeq ($(WITH_DNN_SOURCE),0)
+	PROJECT_EXCLUSIONS = $(OF_ROOT)/addons/ofxOpenCv% $(OF_ROOT)/addons/ofxCv%
+endif
 
 ################################################################################
 # PROJECT LINKER FLAGS
