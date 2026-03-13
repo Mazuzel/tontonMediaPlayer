@@ -1,5 +1,8 @@
 #include "QuadSurface.h"
 
+#include <stdexcept>
+
+
 QuadSurface::QuadSurface(){
 	_perspectiveWarping = true;
 	setup();
@@ -121,7 +124,7 @@ void QuadSurface::draw(ofTexture& texture, bool overrideTexCoords){
 
 void QuadSurface::setVertices(std::vector<Vec3> v){
 	if(v.size() != 4){
-		throw runtime_error("Wrong number of vertices");
+		throw std::runtime_error("Wrong number of vertices");
 	}
 	for(int i = 0; i < 4; ++i){
 		_corners[i] = v[i];
@@ -131,7 +134,7 @@ void QuadSurface::setVertices(std::vector<Vec3> v){
 
 void QuadSurface::setTexCoords(std::vector<Vec2> t){
 	if(t.size() != 4){
-		throw runtime_error("Wrong number of vertices");
+		throw std::runtime_error("Wrong number of vertices");
 	}
 	for(int i = 0; i < 4; ++i){
 		_texCorners[i] = t[i];
@@ -141,7 +144,7 @@ void QuadSurface::setTexCoords(std::vector<Vec2> t){
 
 Vec2 QuadSurface::getTexCoord(int index){
 	if(index > 3){
-		throw runtime_error("Texture coordinate index out of bounds.");
+		throw std::runtime_error("Texture coordinate index out of bounds.");
 	}
 	return _texCorners[index];
 }
