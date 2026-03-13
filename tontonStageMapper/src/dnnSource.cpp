@@ -1,6 +1,8 @@
 
 #include "dnnSource.h"
 
+#if WITH_DNN_SOURCE
+
 #include "ofPixels.h"
 
 using namespace cv;
@@ -182,3 +184,5 @@ void DnnSource::draw(int targetWidth, int targetHeight) {
 
     ofDrawBitmapStringHighlight(ofToString((int)ofGetFrameRate()) + " fps", 4, 12);
 }
+
+#endif

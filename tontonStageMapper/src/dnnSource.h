@@ -3,6 +3,8 @@
 #include "ofMain.h"
 #include <map>
 
+#if WITH_DNN_SOURCE
+
 #include "ofxTensorFlow2.h"
 #include "ofxCv.h"
 
@@ -46,3 +48,15 @@ private:
     ofFbo   fboOut;
     int idx = 0;
 };
+
+#else
+
+// Stub implementation when DNN support is disabled
+class DnnSource {
+public:
+    void setup() {}
+    void update() {}
+    void draw(int targetWidth, int targetHeight) {}
+};
+
+#endif
