@@ -43,7 +43,7 @@ struct MidiCommand {
     bool consumed = false;
 };
 
-unsigned int getFirstOccurenceIndex(std::vector<std::string> vec, std::string target)
+inline unsigned int getFirstOccurenceIndex(std::vector<std::string> vec, std::string target)
 {
     unsigned int index = -1;
     for (int i = 0; i < vec.size(); i++) {
