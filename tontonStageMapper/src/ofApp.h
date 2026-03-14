@@ -206,4 +206,7 @@ private:
     uint8_t m_mappingSetupIdx = 0;
     
     bool m_reloadMappingNodesFromFile = false;
+    
+    // optional controls display
+    bool m_showControls = true;
 };

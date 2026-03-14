@@ -509,43 +509,46 @@ void ofApp::draw(){
 //    }
     m_fboMapping.draw(SCENO_VIEW_X, SCENO_VIEW_Y, ofGetWidth() - SCENO_VIEW_X, ofGetHeight() - SCENO_VIEW_Y);
     
-    //---------------------------------------------- status bar
-    ofSetColor(255);
-    
-    // time
-    ofDrawBitmapString("time: ", 100, 15);
-    ofDrawBitmapString(to_string(getCurrentSongTimeMs() / 1000.0), 145, 15);
-    
-    // ticks
-    ofDrawBitmapString("ticks: ", 240, 15);
-    ofDrawBitmapString(to_string(int(m_tickCounter.getTickCount() / m_ticksPerBeat)), 290, 15);
-    
-    // current song part
-    ofDrawBitmapString("song part:", 240, 30);
-    ofDrawBitmapString(to_string(getCurrentSongPartIdx()), 330, 30);
-    
-    // mapping setup name
-    ofDrawBitmapString("mapping: " + m_mappingSetups[m_mappingSetupIdx], 240, 520);
-    
-    // fps
-    std::stringstream strmFps;
-    strmFps << round(ofGetFrameRate()) << " fps";
-    ofDrawBitmapString(strmFps.str(), 420, 15);
-    
-    // current song
-    ofSetColor(255);
-    ofDrawBitmapString(m_setlist[m_currentSongIndex], 600, 15);
-    ofSetColor(128);
-    if (m_isPlaying)
+    if (m_showControls)
     {
-        ofSetColor(50, 255, 25);
+        //---------------------------------------------- status bar
+        ofSetColor(255);
+        
+        // time
+        ofDrawBitmapString("time: ", 100, 15);
+        ofDrawBitmapString(to_string(getCurrentSongTimeMs() / 1000.0), 145, 15);
+        
+        // ticks
+        ofDrawBitmapString("ticks: ", 240, 15);
+        ofDrawBitmapString(to_string(int(m_tickCounter.getTickCount() / m_ticksPerBeat)), 290, 15);
+        
+        // current song part
+        ofDrawBitmapString("song part:", 240, 30);
+        ofDrawBitmapString(to_string(getCurrentSongPartIdx()), 330, 30);
+        
+        // mapping setup name
+        ofDrawBitmapString("mapping: " + m_mappingSetups[m_mappingSetupIdx], 240, 520);
+        
+        // fps
+        std::stringstream strmFps;
+        strmFps << round(ofGetFrameRate()) << " fps";
+        ofDrawBitmapString(strmFps.str(), 420, 15);
+        
+        // current song
+        ofSetColor(255);
+        ofDrawBitmapString(m_setlist[m_currentSongIndex], 600, 15);
+        ofSetColor(128);
+        if (m_isPlaying)
+        {
+            ofSetColor(50, 255, 25);
+        }
+        ofDrawRectangle(580, 5, 10, 10);
+        
+        //-------------------------------------------- GUI
+        ofSetColor(255);
+        ofDrawBitmapString("Controls", 10, 15);
+        m_gui.draw();
     }
-    ofDrawRectangle(580, 5, 10, 10);
-    
-    //-------------------------------------------- GUI
-    ofSetColor(255);
-    ofDrawBitmapString("Controls", 10, 15);
-    m_gui.draw();
     
 }
 
@@ -766,6 +769,8 @@ void ofApp::loadHwConfig() {
 //        {
 //            metronome.setNbIgnoredStartupsTicks(settings.getValue("nb_ignored_startup_ticks", 4));
 //        }
+        
+        m_showControls = settings.getValue("show_video_window", 1) == 1;
 
     }
     else {
@@ -1076,6 +1081,9 @@ void ofApp::keyPressed(int key){
             m_moveAllScreensTogether = !m_moveAllScreensTogether;
         case 'r':
             m_tvFrameShader.load("shaders/default_150.vert", "shaders/cathodic.frag");
+            break;
+        case 'c':
+            m_showControls = !m_showControls;
             break;
         case OF_KEY_RIGHT:
             m_mappingSetupIdx = (m_mappingSetupIdx + 1) % m_mappingSetups.size();
