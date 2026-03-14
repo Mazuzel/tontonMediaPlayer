@@ -1085,9 +1085,19 @@ void ofApp::keyPressed(int key){
         case 'c':
             m_showControls = !m_showControls;
             break;
+        case OF_KEY_LEFT:
+            m_mappingSetupIdx = (m_mappingSetupIdx - 1) % m_mappingSetups.size();
+            m_reloadMappingNodesFromFile = true;
+            break;
         case OF_KEY_RIGHT:
             m_mappingSetupIdx = (m_mappingSetupIdx + 1) % m_mappingSetups.size();
             m_reloadMappingNodesFromFile = true;
+            break;
+        case OF_KEY_UP:
+            m_showTvFrame = !m_showTvFrame;
+            break;
+        case OF_KEY_DOWN:
+            m_showTvFrame = !m_showTvFrame;
             break;
     }
 }
