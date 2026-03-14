@@ -772,6 +772,25 @@ void ofApp::loadHwConfig() {
         
         m_showControls = settings.getValue("show_video_window", 1) == 1;
 
+        if (settings.tagExists("mapping_setups"))
+        {
+            settings.pushTag("mapping_setups");
+            int numberOfSetups = settings.getNumTags("setup");
+            if (numberOfSetups > 0)
+            {
+                m_mappingSetups.clear();
+                for (int i = 0; i < numberOfSetups; i++)
+                {
+                    settings.pushTag("setup", i);
+                    string name = settings.getValue("name", "default");
+                    m_mappingSetups.push_back(name);
+                    settings.popTag();
+                }     
+            }
+
+            settings.popTag();
+        }
+
     }
     else {
         ofLogError() << "settings.xml not found, using default hw config";

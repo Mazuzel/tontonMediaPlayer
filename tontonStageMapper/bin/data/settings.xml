@@ -19,4 +19,13 @@
 	<!-- song_part_pc settings: MIDI channels (1-16) for song/part index Program Changes -->
 	<song_channel>16</song_channel>
 	<part_channel>15</part_channel>
+
+	<mapping_setups>
+		<setup>
+			<name>mono</name>
+		</setup>
+		<setup>
+			<name>multi</name>
+		</setup>
+	</mapping_setups>
 </settings>
