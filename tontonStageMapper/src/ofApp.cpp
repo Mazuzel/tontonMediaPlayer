@@ -802,7 +802,7 @@ void ofApp::loadSetlist() {
     ofDirectory dir;
     dir.listDir(m_songsRootDir);
     ofxXmlSettings settings;
-    string filePath = "/Users/esimon/OF/apps/myApps/tontonMediaPlayer/bin/data/setlist.xml";
+    string filePath = "setlist.xml";
     if (settings.load(filePath)) {
         settings.pushTag("setlist");
         int numberOfSongs = settings.getNumTags("song");
