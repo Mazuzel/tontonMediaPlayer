@@ -844,6 +844,26 @@ void ofApp::loadSong()
     ofxXmlSettings settings;
     string filePath = m_songsRootDir + songName + "/structure.xml";
     if (settings.load(filePath)) {
+        // load mapping settings if defined
+        if (settings.tagExists("mapping"))
+        {
+            settings.pushTag("mapping");
+            string mappingSetup = settings.getValue("setup", m_mappingSetups[0]);
+
+            for (int i = 0; i < m_mappingSetups.size(); i++)
+            {
+                if (m_mappingSetups[i] == mappingSetup)
+                {
+                    m_mappingSetupIdx = i;
+                    m_reloadMappingNodesFromFile = true;
+                    ofLogNotice() << "Loaded mapping setup: " << mappingSetup;
+                    break;
+                }
+            }
+            settings.popTag();
+        }
+
+        // load song structure
         settings.pushTag("structure");
         settings.pushTag("songparts");
         int numberOfParts = settings.getNumTags("songpart");
