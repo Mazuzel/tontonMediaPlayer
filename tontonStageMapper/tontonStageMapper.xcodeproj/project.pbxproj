@@ -17,8 +17,7 @@
 		"3CB3400C-82F2-4775-9803-38BD6DC9D653" /* ofxBaseGui.cpp in Sources */ = {isa = PBXBuildFile; fileRef = "9399B365-38D7-49C6-9274-A5C0398700C4" /* ofxBaseGui.cpp */; };
 		"3DC011D7-ED3B-483B-AABD-35BDA5B61832" /* ofxCvImage.cpp in Sources */ = {isa = PBXBuildFile; fileRef = "A248C0C5-092E-4F11-9993-4DB7908252C9" /* ofxCvImage.cpp */; };
 		"3EB36529-7C0E-4301-BA50-21438030751F" /* ofxCvFloatImage.cpp in Sources */ = {isa = PBXBuildFile; fileRef = "EA48FB79-B5B9-4210-8770-6282DD52E434" /* ofxCvFloatImage.cpp */; };
-		"47A3FB83-8DF9-409E-AA05-E9E12C5DBA4B" /* libtensorflow.dylib in CopyFiles */ = {isa = PBXBuildFile; fileRef = "D63F1251-3F8A-40FB-9EB7-0D93B75D4D69" /* libtensorflow.dylib */; };
-		"4F23918B-E8D7-431E-8A1A-E2F4B43135C2" /* libtensorflow_framework.2.8.0.dylib in CopyFiles */ = {isa = PBXBuildFile; fileRef = "31A7F4FB-B693-45FD-B0C1-9783657A4B1A" /* libtensorflow_framework.2.8.0.dylib */; };
+
 		"55718971-8C1F-48CE-8C84-01D630499CBA" /* ofxSlider.cpp in Sources */ = {isa = PBXBuildFile; fileRef = "7B05C520-5CAF-4237-A5D6-6237565A465B" /* ofxSlider.cpp */; };
 		"5866E7AD-A1A3-4C9C-9C2B-D63BB2CB3378" /* ofxMidiOut.cpp in Sources */ = {isa = PBXBuildFile; fileRef = "549C2672-9601-46A8-B565-ECF70D6ED19D" /* ofxMidiOut.cpp */; };
 		"5AFDF8D5-FD56-45F2-9C6A-8B0353A07CA6" /* ofxMidi.cpp in Sources */ = {isa = PBXBuildFile; fileRef = "CA583419-0F4D-43F8-B437-47A8A408C9B7" /* ofxMidi.cpp */; };
@@ -28,7 +27,7 @@
 		"70C4BFF5-0F54-42CB-BC18-E3C2CB4C6623" /* fdog.cpp in Sources */ = {isa = PBXBuildFile; fileRef = "2E8495A0-212B-4CF6-A97A-98AB9F155B2E" /* fdog.cpp */; };
 		"7861C919-E97E-43AF-9227-9B7712C9CEE0" /* ObjectFinder.cpp in Sources */ = {isa = PBXBuildFile; fileRef = "32AC9465-E8AC-4150-AC76-A71B731AE1D4" /* ObjectFinder.cpp */; };
 		"83DF5B9E-BD35-4608-B741-47FE323EC308" /* tinyxmlparser.cpp in Sources */ = {isa = PBXBuildFile; fileRef = "AD1AFD8D-D417-4CBF-BB46-9030FBB733E1" /* tinyxmlparser.cpp */; };
-		"83EDC5E9-9212-48A9-92BF-BA0E5BD6991C" /* libtensorflow_framework.dylib in CopyFiles */ = {isa = PBXBuildFile; fileRef = "AC3E8CE4-5A49-485D-AD4B-480B765C7584" /* libtensorflow_framework.dylib */; };
+
 		"86E389D8-36B5-49E0-B0CD-C626C696F08F" /* ofxTF2ThreadedModel.cpp in Sources */ = {isa = PBXBuildFile; fileRef = "6155DF49-7005-4130-9EB3-0081711DDF81" /* ofxTF2ThreadedModel.cpp */; };
 		"87F60277-4561-45FC-A31F-B06967AC15A3" /* Kalman.cpp in Sources */ = {isa = PBXBuildFile; fileRef = "837EDAEB-9103-4C7A-91B4-2E87CB3D68A2" /* Kalman.cpp */; };
 		"8D410BB1-D2EF-4F1B-812C-8A87D9F961DF" /* Helpers.cpp in Sources */ = {isa = PBXBuildFile; fileRef = "FC2504CA-BE6F-46CC-931F-5757C937802A" /* Helpers.cpp */; };
@@ -61,16 +60,16 @@
 		"BD453277-4C94-41E9-9418-C3EA7721FBDB" /* ETF.cpp in Sources */ = {isa = PBXBuildFile; fileRef = "0D93FC5E-F1B7-4510-880E-676E1B832BF0" /* ETF.cpp */; };
 		"BEB2CAC2-0979-464A-91CE-E1DDC75CB999" /* Calibration.cpp in Sources */ = {isa = PBXBuildFile; fileRef = "5DF03734-660A-4120-812D-AC5522774398" /* Calibration.cpp */; };
 		"C5DC7CC7-CE34-46E9-9E75-F1B10EB484E2" /* ofxGuiGroup.cpp in Sources */ = {isa = PBXBuildFile; fileRef = "01776DD4-B1A6-49A2-A2D6-E5E14ADB3CD4" /* ofxGuiGroup.cpp */; };
-		"D1D2331D-FEAA-4B85-AD55-2F8867F4389C" /* libtensorflow_framework.2.dylib in CopyFiles */ = {isa = PBXBuildFile; fileRef = "32A457BE-2021-4506-9DC3-AF95ACB0DC46" /* libtensorflow_framework.2.dylib */; };
+
 		"D3FE2ED3-B221-4FE2-9978-3E4EB11F3EAC" /* RunningBackground.cpp in Sources */ = {isa = PBXBuildFile; fileRef = "C37A57D4-7282-4C65-B0F3-7D8AA9DC2039" /* RunningBackground.cpp */; };
-		"D513B35C-4E18-4843-8529-D8EBD957962F" /* libtensorflow.2.8.0.dylib in CopyFiles */ = {isa = PBXBuildFile; fileRef = "DAD6EF5A-25B3-4CE6-834E-425F4D0DADEC" /* libtensorflow.2.8.0.dylib */; };
+
 		"DA436629-D55C-45A1-A374-B0C3852BA57F" /* Distance.cpp in Sources */ = {isa = PBXBuildFile; fileRef = "4D4AE6D9-8CE3-4790-A2D2-0DA55CD78F19" /* Distance.cpp */; };
 		"DAD0CC0A-AA9A-43C6-8430-172AA25AB426" /* ofxCvHaarFinder.cpp in Sources */ = {isa = PBXBuildFile; fileRef = "A052EF23-6373-4801-8195-9AA630001959" /* ofxCvHaarFinder.cpp */; };
 		"E26F4003-F37A-47EF-80FB-C04731947D58" /* ofxCvShortImage.cpp in Sources */ = {isa = PBXBuildFile; fileRef = "CE68A635-964F-4710-BF7E-F10361C1E082" /* ofxCvShortImage.cpp */; };
 		E4B69E200A3A1BDC003C02F2 /* main.cpp in Sources */ = {isa = PBXBuildFile; fileRef = E4B69E1D0A3A1BDC003C02F2 /* main.cpp */; };
 		E4B69E210A3A1BDC003C02F2 /* ofApp.cpp in Sources */ = {isa = PBXBuildFile; fileRef = E4B69E1E0A3A1BDC003C02F2 /* ofApp.cpp */; };
 		"E6C13466-3783-4FDE-BDC1-0AC78E59D185" /* ofxMidiClock.cpp in Sources */ = {isa = PBXBuildFile; fileRef = "E4D1D1A8-A992-48B6-AC22-DF9CDC1FCF29" /* ofxMidiClock.cpp */; };
-		"EA5FC25B-5BB4-43C0-AD27-AEC9EDD86F63" /* libtensorflow.2.dylib in CopyFiles */ = {isa = PBXBuildFile; fileRef = "5E3BC033-C212-4BCB-B136-14CD6CFB7656" /* libtensorflow.2.dylib */; };
+
 		"F233201A-E3D3-429A-9F4E-3B164AEDD901" /* ofxMidiIn.cpp in Sources */ = {isa = PBXBuildFile; fileRef = "837F47C9-2F5C-4D3F-A37D-42ACB9A4E4B4" /* ofxMidiIn.cpp */; };
 		"F3B5D3B0-8CF1-448D-962B-7CCFB0D8A9C6" /* ofxBaseMidi.cpp in Sources */ = {isa = PBXBuildFile; fileRef = "A24A5219-C058-457D-9606-4CDC900ADB2A" /* ofxBaseMidi.cpp */; };
 		"F3E9810A-13F1-4690-BF6C-4D7F37B2A8E5" /* ofxMidiMessage.cpp in Sources */ = {isa = PBXBuildFile; fileRef = "C4676E97-3F2E-4E6A-9AC4-0C90E1B164F6" /* ofxMidiMessage.cpp */; };
@@ -85,12 +84,8 @@
 			dstPath = "";
 			dstSubfolderSpec = 6;
 			files = (
-				"47A3FB83-8DF9-409E-AA05-E9E12C5DBA4B" /* libtensorflow.dylib in CopyFiles */,
-				"4F23918B-E8D7-431E-8A1A-E2F4B43135C2" /* libtensorflow_framework.2.8.0.dylib in CopyFiles */,
-				"D1D2331D-FEAA-4B85-AD55-2F8867F4389C" /* libtensorflow_framework.2.dylib in CopyFiles */,
-				"EA5FC25B-5BB4-43C0-AD27-AEC9EDD86F63" /* libtensorflow.2.dylib in CopyFiles */,
-				"D513B35C-4E18-4843-8529-D8EBD957962F" /* libtensorflow.2.8.0.dylib in CopyFiles */,
-				"83EDC5E9-9212-48A9-92BF-BA0E5BD6991C" /* libtensorflow_framework.dylib in CopyFiles */,
+				/* TF dylibs removed: OF build script handles Frameworks/ correctly.
+				   dstSubfolderSpec=6 (Executables/MacOS) derefs symlinks → ~710MB waste. */
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
