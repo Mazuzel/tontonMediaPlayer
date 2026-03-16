@@ -84,6 +84,7 @@ void ofApp::update(){
         m_surfacesLock = true;
         loadMappingNodes();
         resetFboSources();
+        computeTexturePickers();  // must recompute after surfaces/fbos are rebuilt
         m_surfacesLock = false;
     }
     
@@ -328,7 +329,8 @@ void ofApp::drawInScreen(int screenId, ofFbo& fbo, int currentSongPartIdx, int c
             int clipIdx = 0;
             if (!m_songEvents[currentSongPartIdx].sameClipOnAllScreens) clipIdx = screenId;
 
-            int clipListIndex = (int)(clipIdx - tickOffset) % m_songEvents[currentSongPartIdx].clips.size();
+            int nClips = (int)m_songEvents[currentSongPartIdx].clips.size();
+            int clipListIndex = ((int)(clipIdx - tickOffset) % nClips + nClips) % nClips;  // guard against negative modulo
             int clipIndex = m_songEvents[currentSongPartIdx].clips[clipListIndex].index;
             uint32_t fps = m_songEvents[currentSongPartIdx].clips[clipListIndex].fps;
             unsigned int tickStart = m_songEvents[currentSongPartIdx].clips[clipListIndex].tickStart;
@@ -456,6 +458,7 @@ void ofApp::drawExtendedScreen()
 
 void ofApp::resetFboSources()
 {
+    m_fboSources.clear();  // must clear first — emplace_back accumulates across reloads
     for (uint32_t i = 0; i < m_quadSurfaces.size(); i++)
     {
         auto& ref = m_fboSources.emplace_back();
@@ -691,12 +694,21 @@ void ofApp::loadMappingNodes()
 //--------------------------------------------------------------
 void ofApp::loadHwConfig() {
     ofxXmlSettings settings;
-    string filePath = "settings.xml";
+
+    // Load settings.xml from the directory next to the binary
+    // On macOS, go up 3 levels from Contents/MacOS/ to the .app directory
+    std::string settingsDir = ofFilePath::getCurrentExeDir();
+    
+    #ifdef TARGET_OS_MAC
+        settingsDir += "../../../";
+    #endif
+    
+    std::string settingsPath = settingsDir + "settings.xml";
     
     map<int, string> midiInDevices = getMidiInDevices();
     vector<int> attributedMidiInDevices;  // list devices already resolved to dispatch properly virtual devices with identical names
     
-    if (settings.load(filePath)) {
+    if (settings.load(settingsPath)) {
         settings.pushTag("settings");
         
         {
@@ -1071,7 +1083,9 @@ void ofApp::newMidiMessage(ofxMidiMessage& message) {
     }
     
     // clear consumed midi commands
-    remove_if(m_incomingMidiCommands.begin(), m_incomingMidiCommands.end(), isCommandConsumed);
+    m_incomingMidiCommands.erase(
+        remove_if(m_incomingMidiCommands.begin(), m_incomingMidiCommands.end(), isCommandConsumed),
+        m_incomingMidiCommands.end());
 }
 
 //--------------------------------------------------------------
