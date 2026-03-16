@@ -66,8 +66,22 @@ int main() {
     settings.glVersionMajor = 3;
     settings.glVersionMinor = 2;
 
+    auto exeDir = ofFilePath::getCurrentExeDir();
+    ofLogNotice() << "Executable directory: " << exeDir;
+
+    std::string platform = "linux";
+
+    #ifdef TARGET_OS_MAC
+        // on macOS the executable is in Contents/MacOS,
+        // so we need to go up two levels to get to the project root
+        exeDir += "../../";
+        platform = "macos";
+    #elif defined(TARGET_WIN32)
+        platform = "windows";
+    #endif
+
     ofxXmlSettings xmlSettings;
-    xmlSettings.load("settings.xml");
+    xmlSettings.load(exeDir + "settings_" + platform + ".xml");
     
     bool showSecondaryWindow = xmlSettings.getValue("settings:show_video_window", 1) == 1;
 
