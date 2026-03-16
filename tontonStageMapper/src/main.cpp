@@ -66,23 +66,29 @@ int main() {
     settings.glVersionMajor = 3;
     settings.glVersionMinor = 2;
 
-    auto exeDir = ofFilePath::getCurrentExeDir();
-    ofLogNotice() << "Executable directory: " << exeDir;
-
-    std::string platform = "linux";
-
-    #ifdef TARGET_OS_MAC
-        // on macOS the executable is in Contents/MacOS,
-        // so we need to go up two levels to get to the project root
-        exeDir += "../../";
-        platform = "macos";
-    #elif defined(TARGET_WIN32)
-        platform = "windows";
-    #endif
-
-    ofxXmlSettings xmlSettings;
-    xmlSettings.load(exeDir + "settings_" + platform + ".xml");
+    // Load settings.xml from the directory next to the binary
+    // On macOS, go up 2 levels from Contents/MacOS/ to the .app directory
+    std::string settingsDir = ofFilePath::getCurrentExeDir();
     
+    #ifdef TARGET_OS_MAC
+        settingsDir += "../../";
+    #endif
+    
+    std::string settingsPath = settingsDir + "settings.xml";
+    ofxXmlSettings xmlSettings;
+    if (!xmlSettings.load(settingsPath)) {
+        ofLogError() << "Could not load settings.xml from " << settingsPath;
+    } else {
+        ofLogNotice() << "Loaded settings.xml from: " << settingsPath;
+    }
+
+    // Optionally set the data path root if specified in settings.xml
+    std::string dataDir = xmlSettings.getValue("settings:data_dir", "");
+    if (!dataDir.empty()) {
+        ofSetDataPathRoot(dataDir);
+        ofLogNotice() << "Data path root set to: " << dataDir;
+    }
+
     bool showSecondaryWindow = xmlSettings.getValue("settings:show_video_window", 1) == 1;
 
     // main window (daw)
