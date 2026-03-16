@@ -70,7 +70,7 @@ void ofApp::setup(){
     m_gui.setDefaultWidth(SCENO_VIEW_X - 20);
     m_gui.setWidthElements(SCENO_VIEW_X - 20);
 
-    m_tvFrame.load("TV_v3.png");
+    m_tvFrame.load("assets/TV_v3.png");
 }
 
 //--------------------------------------------------------------

@@ -78,7 +78,7 @@ void DnnSource::setup() {
 
     // neural network setup, bail out on error
     // the default model is edges2shoes and excepts [None, None, None, 3]
-    if(!pix2pixModel.load("model-79587_frz_suits.pb")) {
+    if(!pix2pixModel.load("dnn/model-79587_frz_suits.pb")) {
         std::exit(EXIT_FAILURE);
     }
     
