@@ -9,7 +9,6 @@ QuadSurface::QuadSurface(){
 }
 
 QuadSurface::~QuadSurface(){
-	std::cout << "QuadSurface destructor." << std::endl;
 }
 
 void QuadSurface::setup(){
