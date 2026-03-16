@@ -67,11 +67,11 @@ int main() {
     settings.glVersionMinor = 2;
 
     // Load settings.xml from the directory next to the binary
-    // On macOS, go up 2 levels from Contents/MacOS/ to the .app directory
+    // On macOS, go up 3 levels from Contents/MacOS/ to the .app directory
     std::string settingsDir = ofFilePath::getCurrentExeDir();
     
     #ifdef TARGET_OS_MAC
-        settingsDir += "../../";
+        settingsDir += "../../../";
     #endif
     
     std::string settingsPath = settingsDir + "settings.xml";
