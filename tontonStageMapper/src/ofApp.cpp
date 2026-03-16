@@ -844,6 +844,9 @@ void ofApp::loadSong()
     ofxXmlSettings settings;
     string filePath = m_songsRootDir + songName + "/structure.xml";
     if (settings.load(filePath)) {
+        // load song structure
+        settings.pushTag("structure");
+
         // load mapping settings if defined
         if (settings.tagExists("mapping"))
         {
@@ -863,8 +866,6 @@ void ofApp::loadSong()
             settings.popTag();
         }
 
-        // load song structure
-        settings.pushTag("structure");
         settings.pushTag("songparts");
         int numberOfParts = settings.getNumTags("songpart");
         m_videoClipFiles.clear();
