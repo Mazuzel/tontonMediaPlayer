@@ -280,9 +280,9 @@ void ofApp::update(){
             m_tvFrameShader.setUniformTexture("texture0", source.getTexture(), 1 );
             if (m_showTvFrame && (!m_extendSource || m_quadSurfaces.size() == 1))
             {
-                unsigned int drawingWidth = (unsigned int)(source.getWidth() * 0.75);
+                unsigned int drawingWidth = (unsigned int)(source.getWidth() * 0.79);
                 unsigned int drawingHeight = (unsigned int)(source.getHeight() * 0.88);
-                unsigned int x = (unsigned int)(source.getWidth() * 0.06);
+                unsigned int x = (unsigned int)(source.getWidth() * 0.04);
                 unsigned int y = (unsigned int)(source.getHeight() * 0.07);
                 source.draw(x, y, drawingWidth, drawingHeight);
             }
