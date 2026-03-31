@@ -17,12 +17,15 @@ public:
     void setup();
     void update();
     void draw(int targetWidth, int targetHeight, int screenId);
+    unsigned int getNumCameras() const { return m_grabbers.size(); }
 
     float alpha = 0.75f;
     bool randomize_screens = true;
     float randomize_speed = 2.0;
 private:
     std::vector<ofVideoGrabber> m_grabbers;
-    
+    std::vector<ofFbo> m_fbos;
+
+    std::vector<ofShader> m_shadersVideoEffects;
 };
 

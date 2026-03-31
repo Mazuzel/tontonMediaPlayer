@@ -24,7 +24,10 @@ void CameraSource::setup() {
         }
         ofVideoGrabber cameraGrabber;
         cameraGrabber.setDeviceID(device.id);
-        cameraGrabber.initGrabber(400, 300);
+        cameraGrabber.initGrabber(600, 400);
+        ofFbo fbo;
+        fbo.allocate(cameraGrabber.getWidth(), cameraGrabber.getHeight(), GL_RGBA);
+        m_fbos.push_back(std::move(fbo));
         m_grabbers.push_back(std::move(cameraGrabber));
     }
 }
@@ -41,11 +44,11 @@ void CameraSource::update() {
 // All within draw() is being rendered into fbo;
 void CameraSource::draw(int targetWidth, int targetHeight, int screenId) {
 
-
-    // TODO draw random video output, with custom alpha value to draw over shaders or video
-    if (screenId >= m_grabbers.size()) {
-        return;
-    }
+    uint32_t id = screenId % m_grabbers.size();
     
-    m_grabbers[screenId].draw(0, 0, targetWidth, targetHeight);
+    m_fbos[id].begin();
+    ofClear(0);
+    ofSetColor(255, 255 * alpha);
+    m_grabbers[id].draw(0, 0, targetWidth, targetHeight);
+    m_fbos[id].end();
 }
