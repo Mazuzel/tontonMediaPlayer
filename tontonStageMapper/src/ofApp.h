@@ -10,6 +10,7 @@
 #include "shadersSource.h"
 #include "videoClipSource.h"
 #include "videoMultiClipSource.h"
+#include "cameraSource.h"
 #include "dnnSource.h"
 #include "QuadSurface.h"
 #include "Vec2.h"
@@ -128,6 +129,9 @@ private:
     
     // internal dnn source
     DnnSource m_dnnSource;
+    
+    // camera source
+    CameraSource m_cameraSource;
     
     // mapping setup state
     bool m_setupMappingMode = false;

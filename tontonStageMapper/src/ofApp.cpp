@@ -55,6 +55,8 @@ void ofApp::setup(){
     
     if (m_allowDnn) m_dnnSource.setup();
     
+    m_cameraSource.setup();
+    
     // GUI
     m_addSurfaceButton.addListener(this, &ofApp::addSurface);
     m_gui.setup(); // most of the time you don't need a name
@@ -103,6 +105,8 @@ void ofApp::update(){
     {
         m_dnnSource.update();
     }
+    
+    m_cameraSource.update();
     
     // process commands (TODO use new commands vector and enum)
     if (m_loadNewSongIdx >= 0)
@@ -372,6 +376,8 @@ void ofApp::drawInScreen(int screenId, ofFbo& fbo, int currentSongPartIdx, int c
     {
         m_dnnSource.draw(fbo.getWidth(), fbo.getHeight());
     }
+    
+    m_cameraSource.draw(fbo.getWidth(), fbo.getHeight(), screenId);
     
     fbo.end();
 }
