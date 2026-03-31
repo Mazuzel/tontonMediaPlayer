@@ -67,6 +67,8 @@ void ofApp::setup(){
     m_gui.add(m_unifyScreen.setup("unify screens", false));
     m_gui.add(m_addSurfaceButton.setup("add surface"));
     m_gui.add(m_enableMidiLightSource.setup("midi light", false));
+    m_gui.add(m_showCameras.setup("show cameras", false));
+    m_gui.add(m_camerasExposureSlider.setup("cameras exposure", 2.0, 0.0, 10.0));
     m_gui.disableHeader();
     m_gui.setPosition(10, 45);
     m_gui.setDefaultWidth(SCENO_VIEW_X - 20);
@@ -106,7 +108,8 @@ void ofApp::update(){
         m_dnnSource.update();
     }
     
-    m_cameraSource.update();
+    if (m_showCameras)
+        m_cameraSource.update();
     
     // process commands (TODO use new commands vector and enum)
     if (m_loadNewSongIdx >= 0)
@@ -360,6 +363,30 @@ void ofApp::drawInScreen(int screenId, ofFbo& fbo, int currentSongPartIdx, int c
         // TODO 24 tick per beat for tonton media player, tmp way to pass info
         m_shadersSource.draw(fbo.getWidth(), fbo.getHeight(), currentTick, getCurrentSongTimeMs() / 1000.0, screenId);
         
+        if (m_showCameras)
+        {
+            // randomly draw camera feed on the screen or not, based on screenId and time, to create a dynamic effect
+            // randomization should not update at each frame to avoid flickering, but rather every 2 seconds or so
+            
+            static std::vector<int> drawCameraFlags(m_cameraSource.getNumCameras(), -1);
+            uint64_t currentTime = ofGetElapsedTimeMillis();
+            if (currentTime - m_lastCameraDispatchUpdateTime > 3000) // update every 2 seconds
+            {
+                for (size_t i = 0; i < drawCameraFlags.size(); ++i)
+                {
+                    drawCameraFlags[i] = (ofRandom(1.0) > 0.5) ? round(ofRandom(m_fboSources.size())) : -1;
+                }
+                m_lastCameraDispatchUpdateTime = currentTime;
+            }
+            for (auto& flag : drawCameraFlags)
+            {
+                if (flag == screenId) // interpret flag as the screen ID
+                {
+                    m_cameraSource.draw(fbo.getWidth(), fbo.getHeight(), flag, m_camerasExposureSlider);
+                }
+            }
+        }
+        
     }
     else if (m_isDefaultShaderLoaded)
     {
@@ -376,8 +403,6 @@ void ofApp::drawInScreen(int screenId, ofFbo& fbo, int currentSongPartIdx, int c
     {
         m_dnnSource.draw(fbo.getWidth(), fbo.getHeight());
     }
-    
-    m_cameraSource.draw(fbo.getWidth(), fbo.getHeight(), screenId);
     
     fbo.end();
 }
@@ -1104,6 +1129,9 @@ void ofApp::keyPressed(int key){
     switch (key) {
         case 'Q':
             OF_EXIT_APP(0);
+            break;
+        case 'w':
+            m_showCameras = !m_showCameras;
             break;
         case 'm':
             if (m_setupMappingMode)

@@ -193,6 +193,8 @@ private:
     ofxToggle m_showTvFrame;
     ofxToggle m_unifyScreen;
     ofxToggle m_enableMidiLightSource;
+    ofxToggle m_showCameras;
+    ofxFloatSlider m_camerasExposureSlider;
     
     bool m_surfacesLock = false;
     
@@ -213,4 +215,7 @@ private:
     
     // optional controls display
     bool m_showControls = true;
+    
+    // show cameras feed
+    uint64_t m_lastCameraDispatchUpdateTime = 0;
 };

@@ -16,10 +16,10 @@ class CameraSource {
 public:
     void setup();
     void update();
-    void draw(int targetWidth, int targetHeight, int screenId);
+    void draw(int targetWidth, int targetHeight, int screenId, float exposure);
     unsigned int getNumCameras() const { return m_grabbers.size(); }
 
-    float alpha = 0.75f;
+    float alpha = 0.95f;
     bool randomize_screens = true;
     float randomize_speed = 2.0;
 private:
