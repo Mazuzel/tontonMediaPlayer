@@ -15,7 +15,7 @@ void DnnSource::setup() {
     //video.setPixelFormat(OF_PIXELS_GRAY);
     
     // video matting
-    if(!model.load("model")) {
+    if(!model.load("dnn/model_video_matting")) {
         std::exit(EXIT_FAILURE);
     }
     
@@ -58,10 +58,6 @@ void DnnSource::setup() {
 
     /*imgOut.allocate(video.getWidth(), video.getHeight(), OF_IMAGE_COLOR);*/ //_ALPHA);
     // imgOut.getTexture().setAlphaMask(imgMask.getTexture());
-
-    imgBackground.load("bg.jpg");
-    imgBackground.resize(640, 480);
-    // imgBackground.getTexture().setAlphaMask(imgMask.getTexture());
     
     // pix2pix
     
