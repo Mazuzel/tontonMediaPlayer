@@ -205,6 +205,8 @@ void ofApp::update(){
                 m_keyboardNoteColor.r = std::min<int>(255, m_keyboardNoteColor.r + red);
                 m_keyboardNoteColor.g = std::min<int>(255, m_keyboardNoteColor.g + green);
                 m_keyboardNoteColor.b = std::min<int>(255, m_keyboardNoteColor.b + blue);
+
+                m_cameraSource.receiveMidiNote(); // update camera source with the received note
             }
             else if (message.status == MIDI_NOTE_OFF)
             {
@@ -370,11 +372,11 @@ void ofApp::drawInScreen(int screenId, ofFbo& fbo, int currentSongPartIdx, int c
             
             static std::vector<int> drawCameraFlags(m_cameraSource.getNumCameras(), -1);
             uint64_t currentTime = ofGetElapsedTimeMillis();
-            if (currentTime - m_lastCameraDispatchUpdateTime > 3000) // update every 2 seconds
+            if (currentTime - m_lastCameraDispatchUpdateTime > 2000) // update every 2 seconds
             {
                 for (size_t i = 0; i < drawCameraFlags.size(); ++i)
                 {
-                    drawCameraFlags[i] = (ofRandom(1.0) > 0.5) ? round(ofRandom(m_fboSources.size())) : -1;
+                    drawCameraFlags[i] = (ofRandom(1.0) > 0.25) ? round(ofRandom(m_fboSources.size())) : -1;
                 }
                 m_lastCameraDispatchUpdateTime = currentTime;
             }
@@ -1005,7 +1007,7 @@ bool isCommandConsumed(MidiCommand cmd)
 
 //--------------------------------------------------------------
 void ofApp::newMidiMessage(ofxMidiMessage& message) {
-    ofLog() << "incoming MIDI on ch " << message.channel << " with value " << message.value;
+    // ofLog() << "incoming MIDI on ch " << message.channel << " with value " << message.value;
 
     if (m_timecodeProtocol == TIMECODE_SONG_PART_PC)
     {
