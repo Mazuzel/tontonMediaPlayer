@@ -9,6 +9,28 @@ using namespace cv;
 using namespace ofxCv;
 
 void DnnSource::setup() {
+    
+    std::vector<ofVideoDevice> devices;
+    {
+        ofVideoGrabber grabber;
+        devices = grabber.listDevices();
+    }
+    
+    for (int deviceIdx = 0; deviceIdx < (int)devices.size(); deviceIdx++)
+    {
+        auto& device = devices[deviceIdx];
+        ofLog() << "[" << deviceIdx << "] " << device.deviceName << " is_available=" << device.bAvailable;
+        if (!device.bAvailable)
+        {
+            continue;
+        }
+        if (device.deviceName.find("FaceTime") != std::string::npos) // filter out built-in cameras on macOS
+        {
+            video.setDeviceID(device.id);
+        }
+    }
+    
+    
     // setup video grabber
     video.setDesiredFrameRate(30);
     video.setup(camWidth, camHeight);
