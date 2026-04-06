@@ -33,6 +33,8 @@ void ofApp::setup(){
     m_tvFrameShader.load("shaders/default_150.vert", "shaders/cathodic.frag");
     ofLog() << "init default shader";
     
+    m_isShaderVideoEffect1Loaded = m_shaderVideoEffect1.load("shaders/default_150.vert", "video_shaders/video_effect_1.frag");
+    
     ofSetFrameRate(m_videoRefreshRate);
     ofSetVerticalSync(true);
     
@@ -69,6 +71,7 @@ void ofApp::setup(){
     m_gui.add(m_enableMidiLightSource.setup("midi light", false));
     m_gui.add(m_showCameras.setup("show cameras", false));
     m_gui.add(m_camerasExposureSlider.setup("cameras exposure", 2.0, 0.0, 10.0));
+    m_gui.add(m_toggleVideoEffect1.setup("video effect 1", false));
     m_gui.disableHeader();
     m_gui.setPosition(10, 45);
     m_gui.setDefaultWidth(SCENO_VIEW_X - 20);
@@ -271,6 +274,34 @@ void ofApp::update(){
 
         }
     }
+
+    if (m_toggleVideoEffect1 && m_isPlaying)
+    {
+        for (uint32_t i = 0; i < m_fboSources.size(); i++)
+        {
+            // video effect 1
+            ofFbo& fboTarget = m_fboSources[i].getTarget();
+            ofFbo& fboSource = m_fboSources[i].getSource();
+            fboTarget.begin();
+            
+            m_shaderVideoEffect1.begin();
+            m_shaderVideoEffect1.setUniform1f("time", ofGetElapsedTimef());
+            m_shaderVideoEffect1.setUniform2f("resolution", fboTarget.getWidth(), fboTarget.getHeight());
+            m_shaderVideoEffect1.setUniform1f("bpm", 60.0f);
+            m_shaderVideoEffect1.setUniform1i("screenId", i);
+            m_shaderVideoEffect1.setUniform1f("exposure", 1.0f);
+            m_shaderVideoEffect1.setUniform1f("intensity1", 1.0);
+            m_shaderVideoEffect1.setUniformTexture("tex0", m_fboSources[i].getSource().getTexture(), 1);
+
+            fboSource.draw(0, 0, fboTarget.getWidth(), fboTarget.getHeight());
+            
+            m_shaderVideoEffect1.end();
+            
+            fboTarget.end();
+            m_fboSources[i].swap();
+        }
+    }
+
     
     if (!m_unifyScreen)
     {

@@ -195,6 +195,10 @@ private:
     ofxToggle m_enableMidiLightSource;
     ofxToggle m_showCameras;
     ofxFloatSlider m_camerasExposureSlider;
+    ofxToggle m_toggleVideoEffect1;
+    
+    bool m_isShaderVideoEffect1Loaded = false;
+    ofShader m_shaderVideoEffect1;
     
     bool m_surfacesLock = false;
     
