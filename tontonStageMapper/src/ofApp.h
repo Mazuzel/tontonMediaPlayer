@@ -127,9 +127,11 @@ private:
     // internal shaders handlers
     ShadersSource m_shadersSource;
     
+#if WITH_DNN_SOURCE
     // internal dnn source
     DnnSource m_dnnSource;
-    
+#endif
+
     // camera source
     CameraSource m_cameraSource;
     

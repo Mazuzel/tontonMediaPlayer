@@ -55,15 +55,19 @@ void ofApp::setup(){
     
     loadSetlist();
     
+#if WITH_DNN_SOURCE
     if (m_allowDnn) m_dnnSource.setup();
-    
+#endif
+
     m_cameraSource.setup();
     
     // GUI
     m_addSurfaceButton.addListener(this, &ofApp::addSurface);
     m_gui.setup(); // most of the time you don't need a name
     m_gui.add(m_latencySlider.setup("latency", 50, 0, 300));
+    #if WITH_DNN_SOURCE
     if (m_allowDnn) m_gui.add(m_toggleDnnButton.setup("pix2pix", false));
+    #endif
     m_gui.add(m_extendSource.setup("extend source", false));
     m_gui.add(m_showTvFrame.setup("show TV frame", true));
     m_gui.add(m_unifyScreen.setup("unify screens", false));
@@ -106,13 +110,15 @@ void ofApp::update(){
     }
     unsigned int currentTick = int(m_tickCounter.getTickCount() / m_ticksPerBeat);
     
+#if WITH_DNN_SOURCE
     if (m_allowDnn && m_toggleDnnButton)
     {
         m_dnnSource.update();
     }
-    
+
     if (m_showCameras)
         m_cameraSource.update();
+#endif
     
     // process commands (TODO use new commands vector and enum)
     if (m_loadNewSongIdx >= 0)
@@ -432,10 +438,12 @@ void ofApp::drawInScreen(int screenId, ofFbo& fbo, int currentSongPartIdx, int c
         m_defaultShader.end();
     }
     
+#if WITH_DNN_SOURCE
     if (m_allowDnn && m_toggleDnnButton)
     {
         m_dnnSource.draw(fbo.getWidth(), fbo.getHeight());
     }
+#endif
     
     fbo.end();
 }
