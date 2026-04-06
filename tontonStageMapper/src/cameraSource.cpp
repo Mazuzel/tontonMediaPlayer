@@ -109,9 +109,9 @@ void CameraSource::draw(int targetWidth, int targetHeight, int screenId, float e
     for (auto& input : m_miniNotesInputs)
     {
         float timeSinceNote = ofGetElapsedTimef() - input;
-        if (timeSinceNote < 1.5f) // effect lasts for 1.5 seconds after the note
+        if (timeSinceNote < 1.0f) // effect lasts for 1.0 seconds after the note
         {
-            miniNotesEffect += 1.5f - timeSinceNote; // linear decay
+            miniNotesEffect += 1.0f - timeSinceNote; // linear decay
         }
     }
     miniNotesEffect = ofClamp(0.33f * miniNotesEffect, 0.0f, 1.0f);
