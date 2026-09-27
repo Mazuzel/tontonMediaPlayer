@@ -2,6 +2,9 @@
 #include "ofApp.h"
 #include "ofAppGLFWWindow.h"
 #include "ofxXmlSettings.h"
+#ifdef TARGET_LINUX
+#include <GLFW/glfw3.h>
+#endif
 
 #ifdef TARGET_LINUX
 #include <cstdlib>
@@ -105,6 +108,11 @@ int main() {
         settings.title = "Tonton Stage Mapper - Control";
     else
         settings.title = "Tonton Stage Mapper";
+
+#if defined(TARGET_LINUX) && defined(GLFW_PLATFORM_X11)
+    // OF calls X11-only GLFW functions on Linux; GLFW >= 3.4 picks Wayland by default when available
+    glfwInitHint(GLFW_PLATFORM, GLFW_PLATFORM_X11);
+#endif
 
     shared_ptr<ofAppBaseWindow> dawWindow = ofCreateWindow(settings);
 
