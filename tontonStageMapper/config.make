@@ -26,11 +26,6 @@ OF_ROOT = ../../..
 #   GTK is installed, one might test that here and create a variable to check. 
 ################################################################################
 
-# DNN Source Support (requires ofxTensorFlow2)
-# Set to 0 to disable DNN support and remove ofxTensorFlow2 dependency
-# Useful for building on low-end devices
-WITH_DNN_SOURCE = 0
-
 ################################################################################
 # PROJECT EXTERNAL SOURCE PATHS
 #   These are fully qualified paths that are not within the PROJECT_ROOT folder.
@@ -65,10 +60,7 @@ WITH_DNN_SOURCE = 0
 #
 #   Note: Leave a leading space when adding list items with the += operator
 ################################################################################
-# Exclude OpenCV addons when DNN support is disabled
-ifeq ($(WITH_DNN_SOURCE),0)
-	PROJECT_EXCLUSIONS = $(OF_ROOT)/addons/ofxOpenCv% $(OF_ROOT)/addons/ofxCv%
-endif
+# PROJECT_EXCLUSIONS =
 
 ################################################################################
 # PROJECT LINKER FLAGS
@@ -95,12 +87,7 @@ endif
 #
 #   Note: Leave a leading space when adding list items with the += operator
 ################################################################################
-# WITH_DNN_SOURCE is set based on the flag above
-ifeq ($(WITH_DNN_SOURCE),1)
-	PROJECT_DEFINES = WITH_DNN_SOURCE=1
-else
-	PROJECT_DEFINES = WITH_DNN_SOURCE=0
-endif 
+# PROJECT_DEFINES = 
 
 ################################################################################
 # PROJECT CFLAGS
@@ -152,7 +139,3 @@ endif
 ################################################################################
 # PROJECT_CXX = 
 # PROJECT_CC = 
-
-# Uncomment/comment below to switch between C++11 and C++17 ( or newer ). On macOS C++17 needs 10.15 or above.
-export MAC_OS_MIN_VERSION = 10.15
-export MAC_OS_CPP_VER = -std=c++17

@@ -10,8 +10,6 @@
 #include "shadersSource.h"
 #include "videoClipSource.h"
 #include "videoMultiClipSource.h"
-#include "cameraSource.h"
-#include "dnnSource.h"
 #include "QuadSurface.h"
 #include "Vec2.h"
 #include "Vec3.h"
@@ -127,14 +125,6 @@ private:
     // internal shaders handlers
     ShadersSource m_shadersSource;
     
-#if WITH_DNN_SOURCE
-    // internal dnn source
-    DnnSource m_dnnSource;
-#endif
-
-    // camera source
-    CameraSource m_cameraSource;
-    
     // mapping setup state
     bool m_setupMappingMode = false;
     int m_quadMovedIdx = -1;
@@ -189,14 +179,11 @@ private:
     // control center GUI
     ofxPanel m_gui;
     ofxFloatSlider m_latencySlider;
-    ofxToggle m_toggleDnnButton;
     ofxButton m_addSurfaceButton;
     ofxToggle m_extendSource;
     ofxToggle m_showTvFrame;
     ofxToggle m_unifyScreen;
     ofxToggle m_enableMidiLightSource;
-    ofxToggle m_showCameras;
-    ofxFloatSlider m_camerasExposureSlider;
     ofxToggle m_toggleVideoEffect1;
     
     bool m_isShaderVideoEffect1Loaded = false;
@@ -207,8 +194,6 @@ private:
     ofImage m_tvFrame;
     
     bool m_subdividedQuads;  // keep this information in memory to avoid overwritting quad config file
-    
-    bool m_allowDnn = false;
     
     int m_previousSongPartIdx = 0;
     
@@ -221,7 +206,4 @@ private:
     
     // optional controls display
     bool m_showControls = true;
-    
-    // show cameras feed
-    uint64_t m_lastCameraDispatchUpdateTime = 0;
 };

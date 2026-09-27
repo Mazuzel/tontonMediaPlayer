@@ -55,26 +55,15 @@ void ofApp::setup(){
     
     loadSetlist();
     
-#if WITH_DNN_SOURCE
-    if (m_allowDnn) m_dnnSource.setup();
-#endif
-
-    m_cameraSource.setup();
-    
     // GUI
     m_addSurfaceButton.addListener(this, &ofApp::addSurface);
     m_gui.setup(); // most of the time you don't need a name
     m_gui.add(m_latencySlider.setup("latency", 50, 0, 300));
-    #if WITH_DNN_SOURCE
-    if (m_allowDnn) m_gui.add(m_toggleDnnButton.setup("pix2pix", false));
-    #endif
     m_gui.add(m_extendSource.setup("extend source", false));
     m_gui.add(m_showTvFrame.setup("show TV frame", true));
     m_gui.add(m_unifyScreen.setup("unify screens", false));
     m_gui.add(m_addSurfaceButton.setup("add surface"));
     m_gui.add(m_enableMidiLightSource.setup("midi light", false));
-    m_gui.add(m_showCameras.setup("show cameras", false));
-    m_gui.add(m_camerasExposureSlider.setup("cameras exposure", 2.0, 0.0, 10.0));
     m_gui.add(m_toggleVideoEffect1.setup("video effect 1", false));
     m_gui.disableHeader();
     m_gui.setPosition(10, 45);
@@ -109,16 +98,6 @@ void ofApp::update(){
         m_videoMultiClipSource.playVideos();
     }
     unsigned int currentTick = int(m_tickCounter.getTickCount() / m_ticksPerBeat);
-    
-#if WITH_DNN_SOURCE
-    if (m_allowDnn && m_toggleDnnButton)
-    {
-        m_dnnSource.update();
-    }
-
-    if (m_showCameras)
-        m_cameraSource.update();
-#endif
     
     // process commands (TODO use new commands vector and enum)
     if (m_loadNewSongIdx >= 0)
@@ -214,8 +193,6 @@ void ofApp::update(){
                 m_keyboardNoteColor.r = std::min<int>(255, m_keyboardNoteColor.r + red);
                 m_keyboardNoteColor.g = std::min<int>(255, m_keyboardNoteColor.g + green);
                 m_keyboardNoteColor.b = std::min<int>(255, m_keyboardNoteColor.b + blue);
-
-                m_cameraSource.receiveMidiNote(); // update camera source with the received note
             }
             else if (message.status == MIDI_NOTE_OFF)
             {
@@ -401,31 +378,6 @@ void ofApp::drawInScreen(int screenId, ofFbo& fbo, int currentSongPartIdx, int c
         }
         // TODO 24 tick per beat for tonton media player, tmp way to pass info
         m_shadersSource.draw(fbo.getWidth(), fbo.getHeight(), currentTick, getCurrentSongTimeMs() / 1000.0, screenId);
-        
-        if (m_showCameras)
-        {
-            // randomly draw camera feed on the screen or not, based on screenId and time, to create a dynamic effect
-            // randomization should not update at each frame to avoid flickering, but rather every 2 seconds or so
-            
-            static std::vector<int> drawCameraFlags(m_cameraSource.getNumCameras(), -1);
-            uint64_t currentTime = ofGetElapsedTimeMillis();
-            if (currentTime - m_lastCameraDispatchUpdateTime > 2000) // update every 2 seconds
-            {
-                for (size_t i = 0; i < drawCameraFlags.size(); ++i)
-                {
-                    drawCameraFlags[i] = (ofRandom(1.0) > 0.25) ? round(ofRandom(m_fboSources.size())) : -1;
-                }
-                m_lastCameraDispatchUpdateTime = currentTime;
-            }
-            for (auto& flag : drawCameraFlags)
-            {
-                if (flag == screenId) // interpret flag as the screen ID
-                {
-                    m_cameraSource.draw(fbo.getWidth(), fbo.getHeight(), flag, m_camerasExposureSlider);
-                }
-            }
-        }
-        
     }
     else if (m_isDefaultShaderLoaded)
     {
@@ -437,13 +389,6 @@ void ofApp::drawInScreen(int screenId, ofFbo& fbo, int currentSongPartIdx, int c
         ofDrawRectangle(0, 0, fbo.getWidth(), fbo.getHeight());
         m_defaultShader.end();
     }
-    
-#if WITH_DNN_SOURCE
-    if (m_allowDnn && m_toggleDnnButton)
-    {
-        m_dnnSource.draw(fbo.getWidth(), fbo.getHeight());
-    }
-#endif
     
     fbo.end();
 }
@@ -768,14 +713,7 @@ void ofApp::loadHwConfig() {
     ofxXmlSettings settings;
 
     // Load settings.xml from the directory next to the binary
-    // On macOS, go up 3 levels from Contents/MacOS/ to the .app directory
-    std::string settingsDir = ofFilePath::getCurrentExeDir();
-    
-    #ifdef TARGET_OS_MAC
-        settingsDir += "../../../";
-    #endif
-    
-    std::string settingsPath = settingsDir + "settings.xml";
+    std::string settingsPath = ofFilePath::getCurrentExeDir() + "settings.xml";
     
     map<int, string> midiInDevices = getMidiInDevices();
     vector<int> attributedMidiInDevices;  // list devices already resolved to dispatch properly virtual devices with identical names
@@ -826,7 +764,6 @@ void ofApp::loadHwConfig() {
             m_songsRootDir = settings.getValue("songs_root_dir", "songs/");
             ofLogNotice() << "config: songs_root_dir = " << m_songsRootDir;
         }
-        m_allowDnn = settings.getValue("allow_dnn", 0) == 1;
 
         // timecode protocol: "legacy" (default) or "song_part_pc"
         string protocol = settings.getValue("timecode_protocol", "legacy");
@@ -1170,9 +1107,6 @@ void ofApp::keyPressed(int key){
     switch (key) {
         case 'Q':
             OF_EXIT_APP(0);
-            break;
-        case 'w':
-            m_showCameras = !m_showCameras;
             break;
         case 'm':
             if (m_setupMappingMode)
