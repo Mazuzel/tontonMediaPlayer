@@ -16,6 +16,7 @@
 #include "songEvent.h"
 #include "tickCounter.h"
 #include "FrameProfiler.h"
+#include "FramePacer.h"
 
 #define QUAD_CORNER_HWIDTH 16
 #define TEXT_LIST_SPACING 15
@@ -210,4 +211,7 @@ private:
 
     // frame timings ('p' key or <profiling>1</profiling> in settings.xml)
     FrameProfiler m_profiler;
+
+    // frame rate cap (<render_fps> in settings.xml, default 24)
+    FramePacer m_framePacer;
 };

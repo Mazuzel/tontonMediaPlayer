@@ -15,7 +15,7 @@ void ShadersSource::setup(std::vector<songEvent> songEvents)
             // shader already loaded
             e.shader = event.shader;
         }
-        else
+        else if (!event.shader.empty())  // song parts without shader keep the default
         {
             // try to load it
             try

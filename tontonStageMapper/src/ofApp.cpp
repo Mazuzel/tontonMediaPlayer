@@ -12,7 +12,7 @@ namespace fs = std::filesystem;
 
 //--------------------------------------------------------------
 void ofApp::setup(){
-    ofSetLogLevel(OF_LOG_VERBOSE);
+    ofSetLogLevel(OF_LOG_NOTICE);
     ofBackground(0);
     
     m_keyboardNoteColor = ofColor(0, 0, 0);
@@ -35,7 +35,10 @@ void ofApp::setup(){
     
     m_isShaderVideoEffect1Loaded = m_shaderVideoEffect1.load("shaders/default_150.vert", "video_shaders/video_effect_1.frag");
     
-    ofSetFrameRate(m_videoRefreshRate);
+    // OF's limiter catches up missed frames after a stall (runs at vsync rate until back on schedule):
+    // pace the loop ourselves instead
+    ofSetFrameRate(0);
+    m_framePacer.setFps(m_videoRefreshRate);
     m_profiler.setTargetFps(m_videoRefreshRate);
     ofSetVerticalSync(true);
     
@@ -76,6 +79,7 @@ void ofApp::setup(){
 
 //--------------------------------------------------------------
 void ofApp::update(){
+    m_framePacer.waitNext();
     m_profiler.beginFrame();
     ScopedCpuTimer updateTimer(m_profiler, "update");
     
@@ -801,6 +805,7 @@ void ofApp::loadHwConfig() {
         }
 
         m_profiler.setEnabled(settings.getValue("profiling", 0) == 1);
+        m_videoRefreshRate = settings.getValue("render_fps", 24);
 
         // timecode protocol: "legacy" (default) or "song_part_pc"
         string protocol = settings.getValue("timecode_protocol", "legacy");

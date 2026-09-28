@@ -74,8 +74,8 @@ void VideoClipSource::update(bool resync, float currentSongTimeMs, float& measur
 }
 
 void VideoClipSource::loadVideo(std::string videoPath) {
-	m_videoPlayer.setSpeed(1.0);
 	m_videoPlayer.load(videoPath);
+	m_videoPlayer.setSpeed(1.0);  // after load: the player is closed before, GStreamer rejects calls on it
 	m_videoPlayer.setVolume(0.0);
 	m_videoWidth = m_videoPlayer.getWidth();
 	m_videoHeight = m_videoPlayer.getHeight();
