@@ -12,34 +12,13 @@ void VideoMultiClipSource::setup() {
 void VideoMultiClipSource::closeVideos() {
     for (auto& clip : m_clips)
     {
-        if (clip->isLoaded())
-        {
-            clip->release();
-        }
-        else
-        {
-            m_retiredClips.push_back(std::move(clip));
-        }
+        clip->release();
     }
     m_clips.clear();
     m_videoNames.clear();
     m_isPlaying = false;
 }
 
-void VideoMultiClipSource::collectRetiredClips() {
-    for (auto itr = m_retiredClips.begin(); itr != m_retiredClips.end();)
-    {
-        if ((*itr)->isLoaded())
-        {
-            (*itr)->release();
-            itr = m_retiredClips.erase(itr);
-        }
-        else
-        {
-            ++itr;
-        }
-    }
-}
 
 void VideoMultiClipSource::update() {
     for (unsigned int i = 0; i < m_clips.size(); i++)

@@ -1,4 +1,5 @@
 #include "videoClipSource.h"
+#include "VideoPlayerCloser.h"
 
 void VideoClipSource::setup() {
 	m_videoPlayer.setVolume(0);
@@ -18,7 +19,7 @@ void VideoClipSource::setSpeedChangeDelay(float speedChangeDelay)
 }
 
 void VideoClipSource::closeVideo() {
-	m_videoPlayer.close();
+	VideoPlayerCloser::get().close(m_videoPlayer);
 	m_isPlaying = false;
 }
 
@@ -80,7 +81,9 @@ void VideoClipSource::loadVideo(std::string videoPath) {
 }
 
 bool VideoClipSource::isLoaded() const {
-	return m_videoPlayer.isLoaded();
+	// with async loading, OF reports isLoaded() as soon as any pipeline element is paused:
+	// the size is only known once the first frame is actually prerolled
+	return m_videoPlayer.isLoaded() && m_videoPlayer.getWidth() > 0;
 }
 
 void VideoClipSource::finishLoading() {

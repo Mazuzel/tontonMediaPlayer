@@ -6,6 +6,7 @@
 #include <utility>
 
 #include "color.h"
+#include "VideoPlayerCloser.h"
 
 namespace fs = std::filesystem;
 
@@ -133,7 +134,7 @@ void ofApp::update(){
         runSongLoadSteps();
         m_profiler.endCpu("loadSong");
     }
-    m_videoMultiClipSource.collectRetiredClips();
+    VideoPlayerCloser::get().collect();
 
     // process incoming commands, from oldest to newest
     for (auto& cmd : m_incomingMidiCommands)
@@ -1006,7 +1007,8 @@ void ofApp::finishSongLoad()
     m_previousSongPartIdx = 0;
     m_songLoading = false;
     ofLogNotice() << "song " << m_setlist[m_currentSongIndex] << " loaded in "
-                  << ofGetElapsedTimeMillis() - m_songLoadStartMs << " ms (" << m_songLoadFrames << " frames)";
+                  << ofGetElapsedTimeMillis() - m_songLoadStartMs << " ms (" << m_songLoadFrames << " frames)"
+                  << (m_videoLoaded ? ", clip " + ofToString(m_videoClipSource.getWidth()) + "x" + ofToString(m_videoClipSource.getHeight()) : "");
 
     // hot start: MIDI Start already received during the load
     if (m_isPlaying) startVideoPlayback();
@@ -1245,7 +1247,8 @@ void ofApp::newMidiMessage(ofxMidiMessage& message) {
 
 //--------------------------------------------------------------
 void ofApp::exit(){
-
+    // let background video closes finish before GStreamer and the GL context go away
+    VideoPlayerCloser::get().waitAll();
 }
 
 //--------------------------------------------------------------

@@ -1,4 +1,5 @@
 #include "videoClip.h"
+#include "VideoPlayerCloser.h"
 
 void VideoClip::setup(string path)
 {
@@ -10,7 +11,9 @@ void VideoClip::setup(string path)
 
 bool VideoClip::isLoaded() const
 {
-    return m_player.isLoaded();
+    // with async loading, OF reports isLoaded() as soon as any pipeline element is paused:
+    // the size is only known once the first frame is actually prerolled
+    return m_player.isLoaded() && m_player.getWidth() > 0;
 }
 
 void VideoClip::play()
@@ -31,5 +34,5 @@ void VideoClip::draw(int width, int height, uint32_t fps)
 
 void VideoClip::release()
 {
-    m_player.close();
+    VideoPlayerCloser::get().close(m_player);
 }

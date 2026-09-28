@@ -12,6 +12,8 @@ public:
 	void loadVideo(std::string videoPath);
 	bool isLoaded() const;
 	void finishLoading();
+	int getWidth() const { return m_videoWidth; }
+	int getHeight() const { return m_videoHeight; }
 	void playVideo(float initTime);
 	void setSpeedChangeDelay(float speedChangeDelay);
 
