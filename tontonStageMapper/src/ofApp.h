@@ -15,6 +15,7 @@
 #include "Vec3.h"
 #include "songEvent.h"
 #include "tickCounter.h"
+#include "FrameProfiler.h"
 
 #define QUAD_CORNER_HWIDTH 16
 #define TEXT_LIST_SPACING 15
@@ -206,4 +207,7 @@ private:
     
     // optional controls display
     bool m_showControls = true;
+
+    // frame timings ('p' key or <profiling>1</profiling> in settings.xml)
+    FrameProfiler m_profiler;
 };

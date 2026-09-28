@@ -36,6 +36,7 @@ void ofApp::setup(){
     m_isShaderVideoEffect1Loaded = m_shaderVideoEffect1.load("shaders/default_150.vert", "video_shaders/video_effect_1.frag");
     
     ofSetFrameRate(m_videoRefreshRate);
+    m_profiler.setTargetFps(m_videoRefreshRate);
     ofSetVerticalSync(true);
     
     // open midi in
@@ -75,6 +76,8 @@ void ofApp::setup(){
 
 //--------------------------------------------------------------
 void ofApp::update(){
+    m_profiler.beginFrame();
+    ScopedCpuTimer updateTimer(m_profiler, "update");
     
     if (m_surfacesLock) return;  // avoid updating surfaces and fbos during initialization
     
@@ -104,7 +107,11 @@ void ofApp::update(){
     {
         m_currentSongIndex = m_loadNewSongIdx;
         ofLog() << "new song loaded: " << m_setlist[m_loadNewSongIdx];
+        uint64_t loadStartMs = ofGetElapsedTimeMillis();
+        m_profiler.beginCpu("loadSong");
         loadSong();
+        m_profiler.endCpu("loadSong");
+        ofLogNotice() << "song loaded in " << ofGetElapsedTimeMillis() - loadStartMs << " ms (main thread blocked)";
         m_loadNewSongIdx = -1;
     }
 
@@ -208,6 +215,8 @@ void ofApp::update(){
         }
     }
 
+    // video decoding runs in GStreamer threads; this mostly measures frame uploads to textures
+    m_profiler.beginCpu("video");
     if (m_isPlaying && (m_videoClipFiles.size() > 0))
     {
         m_videoMultiClipSource.update();
@@ -217,6 +226,7 @@ void ofApp::update(){
     {
         m_videoClipSource.update(true, getCurrentSongTimeMs(), m_measuredVideoDelayMs);
     }
+    m_profiler.endCpu("video");
         
     // drawing into fbo
     int startIndex = 0;
@@ -227,6 +237,8 @@ void ofApp::update(){
         endIndex = 0;
     }
     
+    m_profiler.beginCpu("sources");
+    m_profiler.beginGpu("sources");
     if (m_extendSource || m_unifyScreen)
     {
         ofFbo& fbo = m_extendedFboSource.getTarget();
@@ -258,8 +270,12 @@ void ofApp::update(){
         }
     }
 
+    m_profiler.endGpu("sources");
+    m_profiler.endCpu("sources");
+
     if (m_toggleVideoEffect1 && m_isPlaying)
     {
+        m_profiler.beginGpu("effect1");
         for (uint32_t i = 0; i < m_fboSources.size(); i++)
         {
             // video effect 1
@@ -283,11 +299,13 @@ void ofApp::update(){
             fboTarget.end();
             m_fboSources[i].swap();
         }
+        m_profiler.endGpu("effect1");
     }
 
     
     if (!m_unifyScreen)
     {
+        m_profiler.beginGpu("tvFrame");
         for (uint32_t i = 0; i < m_fboSources.size(); i++)
         {
             if (m_sourcesIds[i] != 0) continue;  // not a video source
@@ -317,6 +335,7 @@ void ofApp::update(){
             target.end();
             m_fboSources[i].swap();
         }
+        m_profiler.endGpu("tvFrame");
     }
 }
 
@@ -486,12 +505,14 @@ void ofApp::resetFboSources()
 //--------------------------------------------------------------
 void ofApp::draw(){
     if (m_surfacesLock) return;  // avoid drawing objects during initialization
+    ScopedCpuTimer drawTimer(m_profiler, "draw");
 
     ofShowCursor();
     ofSetColor(255);
     
     ofClear(0);
 
+    m_profiler.beginGpu("mapping");
     m_fboMapping.begin();
     ofClear(0);
     ofSetColor(255);
@@ -511,6 +532,8 @@ void ofApp::draw(){
         drawMappingSetup();
     }
     m_fboMapping.end();
+    m_profiler.endGpu("mapping");
+    m_profiler.beginGpu("control");
     
     ofSetColor(255);
     
@@ -568,12 +591,19 @@ void ofApp::draw(){
         ofSetColor(255);
         ofDrawBitmapString("Controls", 10, 15);
         m_gui.draw();
+
+        if (m_profiler.isEnabled())
+        {
+            ofDrawBitmapStringHighlight(m_profiler.getReport(), SCENO_VIEW_X + 10, ofGetHeight() - 50);
+        }
     }
-    
+    m_profiler.endGpu("control");
 }
 
 //--------------------------------------------------------------
 void ofApp::drawMapping(ofEventArgs& args){
+    // other GL context: CPU timing only (GL queries are not shared between contexts)
+    ScopedCpuTimer outputTimer(m_profiler, "output");
     ofClear(0);
     m_fboMapping.draw(0, 0, ofGetWidth(), ofGetHeight());
 }
@@ -769,6 +799,8 @@ void ofApp::loadHwConfig() {
             m_songsRootDir = settings.getValue("songs_root_dir", "songs/");
             ofLogNotice() << "config: songs_root_dir = " << m_songsRootDir;
         }
+
+        m_profiler.setEnabled(settings.getValue("profiling", 0) == 1);
 
         // timecode protocol: "legacy" (default) or "song_part_pc"
         string protocol = settings.getValue("timecode_protocol", "legacy");
@@ -1112,6 +1144,9 @@ void ofApp::keyPressed(int key){
     switch (key) {
         case 'Q':
             OF_EXIT_APP(0);
+            break;
+        case 'p':
+            m_profiler.setEnabled(!m_profiler.isEnabled());
             break;
         case 'm':
             if (m_setupMappingMode)
