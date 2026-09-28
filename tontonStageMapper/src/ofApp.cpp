@@ -70,6 +70,7 @@ void ofApp::setup(){
     }
     
     loadSetlist();
+    prewarmVideoDecoding();
     
     // GUI
     m_addSurfaceButton.addListener(this, &ofApp::addSurface);
@@ -904,6 +905,29 @@ void ofApp::loadSetlist() {
 }
 
 //--------------------------------------------------------------
+void ofApp::prewarmVideoDecoding()
+{
+    // the first video opened after launch pays the GStreamer / decoder initialization (~700 ms):
+    // pay it at startup instead, with the first video of the setlist, loaded then closed in the background
+    for (auto& song : m_setlist)
+    {
+        string videoPath = m_songsRootDir + song + "/clip/clip.mp4";
+        if (!ofFile(videoPath).exists())
+        {
+            ofDirectory clipsDir(m_songsRootDir + song + "/clips/");
+            if (!clipsDir.exists()) continue;
+            clipsDir.allowExt("mp4");
+            if (clipsDir.listDir() == 0) continue;
+            videoPath = clipsDir.getPath(0);
+        }
+        ofLogNotice() << "prewarming video decoding with " << videoPath;
+        ofVideoPlayer player;
+        player.loadAsync(videoPath);
+        VideoPlayerCloser::get().close(player);
+        return;
+    }
+}
+
 void ofApp::beginSongLoad()
 {
     // screens show the default shader until the load completes (see drawInScreen)

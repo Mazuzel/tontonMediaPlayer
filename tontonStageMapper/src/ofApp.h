@@ -96,6 +96,7 @@ private:
     void loadHwConfig();
     void loadSetlist();
     // song loading, spread over frames (screens show the default shader meanwhile)
+    void prewarmVideoDecoding();
     void beginSongLoad();
     void runSongLoadSteps();
     void finishSongLoad();
