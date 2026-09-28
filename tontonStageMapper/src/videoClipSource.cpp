@@ -74,9 +74,17 @@ void VideoClipSource::update(bool resync, float currentSongTimeMs, float& measur
 }
 
 void VideoClipSource::loadVideo(std::string videoPath) {
-	m_videoPlayer.load(videoPath);
-	m_videoPlayer.setSpeed(1.0);  // after load: the player is closed before, GStreamer rejects calls on it
+	// asynchronous: GStreamer prerolls in its own threads, then call finishLoading()
+	m_videoPlayer.loadAsync(videoPath);
 	m_videoPlayer.setVolume(0.0);
+}
+
+bool VideoClipSource::isLoaded() const {
+	return m_videoPlayer.isLoaded();
+}
+
+void VideoClipSource::finishLoading() {
+	m_videoPlayer.setSpeed(1.0);  // the player may be reused with the speed of the previous song
 	m_videoWidth = m_videoPlayer.getWidth();
 	m_videoHeight = m_videoPlayer.getHeight();
 }

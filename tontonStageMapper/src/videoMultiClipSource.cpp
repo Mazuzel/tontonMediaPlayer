@@ -10,12 +10,35 @@ void VideoMultiClipSource::setup() {
 }
 
 void VideoMultiClipSource::closeVideos() {
-    for (unsigned int i = 0; i < m_clips.size(); i++)
+    for (auto& clip : m_clips)
     {
-        m_clips[i]->release();
+        if (clip->isLoaded())
+        {
+            clip->release();
+        }
+        else
+        {
+            m_retiredClips.push_back(std::move(clip));
+        }
     }
     m_clips.clear();
+    m_videoNames.clear();
     m_isPlaying = false;
+}
+
+void VideoMultiClipSource::collectRetiredClips() {
+    for (auto itr = m_retiredClips.begin(); itr != m_retiredClips.end();)
+    {
+        if ((*itr)->isLoaded())
+        {
+            (*itr)->release();
+            itr = m_retiredClips.erase(itr);
+        }
+        else
+        {
+            ++itr;
+        }
+    }
 }
 
 void VideoMultiClipSource::update() {
@@ -31,20 +54,36 @@ void VideoMultiClipSource::loadVideos(std::string videoDirectory, std::vector<st
         string fullPath = videoDirectory + videoFiles[i];
         
         ofDirectory dirTest(fullPath);
-        Clip* newClip;
+        std::unique_ptr<Clip> newClip;
         if (dirTest.isDirectory())
         {
-            newClip = new ImageSequence();
+            newClip = std::make_unique<ImageSequence>();
         }
         else
         {
-            newClip = new VideoClip();
+            newClip = std::make_unique<VideoClip>();
         }
         
         newClip->setup(fullPath);
-        m_clips.push_back(newClip);
+        m_clips.push_back(std::move(newClip));
         m_videoNames.push_back(videoFiles[i]);
     }
+}
+
+bool VideoMultiClipSource::loadNext() {
+    for (auto& clip : m_clips)
+    {
+        if (clip->loadNext()) return true;
+    }
+    return false;
+}
+
+bool VideoMultiClipSource::isLoaded() const {
+    for (auto& clip : m_clips)
+    {
+        if (!clip->isLoaded()) return false;
+    }
+    return true;
 }
 
 void VideoMultiClipSource::playVideos() {
@@ -61,7 +100,7 @@ void VideoMultiClipSource::draw(unsigned int videoIndex, int targetWidth, int ta
     // Fill FBO with our rects
     ofSetColor(255);
 
-    if (m_isPlaying)
+    if (m_isPlaying && videoIndex < m_clips.size())
     {
         m_clips[videoIndex]->draw(targetWidth, targetHeight, fps);
     }

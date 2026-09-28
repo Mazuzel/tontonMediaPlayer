@@ -5,6 +5,16 @@ void Clip::setup(string path)
     
 }
 
+bool Clip::loadNext()
+{
+    return false;
+}
+
+bool Clip::isLoaded() const
+{
+    return true;
+}
+
 void Clip::play()
 {
     

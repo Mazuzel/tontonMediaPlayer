@@ -10,6 +10,8 @@ public:
 
 	void closeVideo();
 	void loadVideo(std::string videoPath);
+	bool isLoaded() const;
+	void finishLoading();
 	void playVideo(float initTime);
 	void setSpeedChangeDelay(float speedChangeDelay);
 

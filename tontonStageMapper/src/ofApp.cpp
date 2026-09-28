@@ -9,6 +9,17 @@
 
 namespace fs = std::filesystem;
 
+namespace
+{
+    // song loading is spread over frames: it may use this share of a frame period...
+    const double kLoadBudgetRatio = 0.6;
+    // ...and a step predicted to end later than this (in frame periods) waits for the next frame,
+    // so a load drops at most about one frame at a time
+    const double kLoadOverrunRatio = 1.25;
+    // give up waiting for a video that never finishes prerolling
+    const uint64_t kVideoLoadTimeoutMs = 10000;
+}
+
 
 //--------------------------------------------------------------
 void ofApp::setup(){
@@ -96,7 +107,7 @@ void ofApp::update(){
     }
     
     unsigned int currentSongPartIdx = getCurrentSongPartIdx();
-    if (currentSongPartIdx != m_previousSongPartIdx) {
+    if (!m_songLoading && currentSongPartIdx != m_previousSongPartIdx && currentSongPartIdx < m_songEvents.size()) {
         // update extend source parameter
         m_extendSource = m_songEvents[currentSongPartIdx].extendDisplay;
         m_previousSongPartIdx = currentSongPartIdx;
@@ -110,14 +121,19 @@ void ofApp::update(){
     if (m_loadNewSongIdx >= 0)
     {
         m_currentSongIndex = m_loadNewSongIdx;
-        ofLog() << "new song loaded: " << m_setlist[m_loadNewSongIdx];
-        uint64_t loadStartMs = ofGetElapsedTimeMillis();
-        m_profiler.beginCpu("loadSong");
-        loadSong();
-        m_profiler.endCpu("loadSong");
-        ofLogNotice() << "song loaded in " << ofGetElapsedTimeMillis() - loadStartMs << " ms (main thread blocked)";
+        ofLog() << "loading new song: " << m_setlist[m_loadNewSongIdx];
         m_loadNewSongIdx = -1;
+        m_profiler.beginCpu("loadSong");
+        beginSongLoad();
+        m_profiler.endCpu("loadSong");
     }
+    if (m_songLoading)
+    {
+        m_profiler.beginCpu("loadSong");
+        runSongLoadSteps();
+        m_profiler.endCpu("loadSong");
+    }
+    m_videoMultiClipSource.collectRetiredClips();
 
     // process incoming commands, from oldest to newest
     for (auto& cmd : m_incomingMidiCommands)
@@ -131,7 +147,7 @@ void ofApp::update(){
         {
             ofLog() << "Applying new tick value: " << cmd.value;
             m_tickCounter.forceTickValue(cmd.value * m_ticksPerBeat);
-            if (m_isPlaying)
+            if (m_isPlaying && !m_songLoading)
             {
                 m_videoClipSource.playVideo(getCurrentSongTimeMs() / 1000.0);
             }
@@ -141,7 +157,7 @@ void ofApp::update(){
         {
             // start
             ofLog() << "Starting playback";
-            startVideoPlayback();
+            if (!m_songLoading) startVideoPlayback();  // else started when the load completes
             cmd.consumed = true;
             m_isPlaying = true;
         }
@@ -170,7 +186,7 @@ void ofApp::update(){
                 // m_extendSource = m_songEvents[partIdx].extendDisplay;
                 ofLog() << "[song_part_pc] Jumping to part " << partIdx
                         << " (tick " << m_songEvents[partIdx].tick << ")";
-                if (m_isPlaying)
+                if (m_isPlaying && !m_songLoading)
                 {
                     m_videoClipSource.playVideo(getCurrentSongTimeMs() / 1000.0);
                     //m_videoMultiClipSource.playVideos();
@@ -221,12 +237,12 @@ void ofApp::update(){
 
     // video decoding runs in GStreamer threads; this mostly measures frame uploads to textures
     m_profiler.beginCpu("video");
-    if (m_isPlaying && (m_videoClipFiles.size() > 0))
+    if (m_isPlaying && !m_songLoading && (m_videoClipFiles.size() > 0))
     {
         m_videoMultiClipSource.update();
     }
     
-    if (m_videoLoaded && m_isPlaying)
+    if (m_videoLoaded && m_isPlaying && !m_songLoading)
     {
         m_videoClipSource.update(true, getCurrentSongTimeMs(), m_measuredVideoDelayMs);
     }
@@ -354,7 +370,7 @@ void ofApp::drawInScreen(int screenId, ofFbo& fbo, int currentSongPartIdx, int c
         ofBackground(50);
     }
     
-    if (m_isPlaying)
+    if (m_isPlaying && !m_songLoading)
     {
         bool drawn = false;
         if (m_videoLoaded)
@@ -583,7 +599,7 @@ void ofApp::draw(){
         
         // current song
         ofSetColor(255);
-        ofDrawBitmapString(m_setlist[m_currentSongIndex], 600, 15);
+        ofDrawBitmapString(m_setlist[m_currentSongIndex] + (m_songLoading ? "  (loading...)" : ""), 600, 15);
         ofSetColor(128);
         if (m_isPlaying)
         {
@@ -887,20 +903,118 @@ void ofApp::loadSetlist() {
 }
 
 //--------------------------------------------------------------
-void ofApp::loadSong()
+void ofApp::beginSongLoad()
 {
+    // screens show the default shader until the load completes (see drawInScreen)
+    m_songLoading = true;
+    m_songLoadStartMs = ofGetElapsedTimeMillis();
+    m_songLoadFrames = 0;
+    m_songLoadStepIdx = 0;
+    m_loadSteps.clear();
+
+    // release the previous song right away: never both songs in memory
     m_videoClipSource.closeVideo();
     m_videoMultiClipSource.closeVideos();
-
-    string songName = m_setlist[m_currentSongIndex];
-
     m_videoLoaded = false;
-    if (ofFile(m_songsRootDir + songName + "/clip/clip.mp4").exists())
+
+    // the structure is parsed synchronously (fast): MIDI part jumps received during the load need it
+    if (!loadSongStructure())
     {
-        m_videoClipSource.loadVideo(m_songsRootDir + songName + "/clip/clip.mp4");
-        m_videoLoaded = true;
-        ofLogNotice() << "Loaded video clip: " << m_songsRootDir + songName + "/clip/clip.mp4";
+        m_songLoading = false;
+        return;
     }
+
+    string songDir = m_songsRootDir + m_setlist[m_currentSongIndex];
+
+    // start all video loads first: GStreamer prerolls them in parallel with the steps below
+    m_loadSteps.push_back([this, songDir]() {
+        string clipPath = songDir + "/clip/clip.mp4";
+        if (ofFile(clipPath).exists())
+        {
+            m_videoClipSource.loadVideo(clipPath);
+            m_videoLoaded = true;
+        }
+        if (m_videoClipFiles.size() > 0)
+        {
+            m_videoMultiClipSource.loadVideos(songDir + "/clips/", m_videoClipFiles);
+        }
+        return LoadStep::Done;
+    });
+
+    m_loadSteps.push_back([this]() {
+        m_shadersSource.setup(m_songEvents);
+        return LoadStep::Done;
+    });
+
+    // image sequences: one image per call
+    m_loadSteps.push_back([this]() {
+        return m_videoMultiClipSource.loadNext() ? LoadStep::More : LoadStep::Done;
+    });
+
+    m_loadSteps.push_back([this]() {
+        bool ready = (!m_videoLoaded || m_videoClipSource.isLoaded()) && m_videoMultiClipSource.isLoaded();
+        if (ready) return LoadStep::Done;
+        if (ofGetElapsedTimeMillis() - m_songLoadStartMs > kVideoLoadTimeoutMs)
+        {
+            ofLogError() << "song load: videos still not ready after " << kVideoLoadTimeoutMs << " ms, starting without them";
+            return LoadStep::Done;
+        }
+        return LoadStep::Wait;
+    });
+}
+
+void ofApp::runSongLoadSteps()
+{
+    // at least one unit of work per frame, then as many as fit in the frame budget
+    const double periodMs = 1000.0 / m_framePacer.getFps();
+    const uint64_t startUs = ofGetElapsedTimeMicros();
+    bool first = true;
+    m_songLoadFrames++;
+
+    while (!m_loadSteps.empty())
+    {
+        double elapsedMs = (ofGetElapsedTimeMicros() - startUs) / 1000.0;
+        if (!first && (elapsedMs >= periodMs * kLoadBudgetRatio
+                       || elapsedMs + m_lastLoadUnitMs > periodMs * kLoadOverrunRatio))
+        {
+            return;
+        }
+        first = false;
+
+        uint64_t unitStartUs = ofGetElapsedTimeMicros();
+        LoadStep result = m_loadSteps.front()();
+        m_lastLoadUnitMs = (ofGetElapsedTimeMicros() - unitStartUs) / 1000.0;
+        if (m_lastLoadUnitMs > periodMs)
+        {
+            ofLogNotice() << "song load: step " << m_songLoadStepIdx << " took " << m_lastLoadUnitMs << " ms (frame dropped)";
+        }
+
+        if (result == LoadStep::Wait) return;  // async work pending: check again next frame
+        if (result == LoadStep::Done)
+        {
+            m_loadSteps.pop_front();
+            m_songLoadStepIdx++;
+        }
+    }
+
+    finishSongLoad();
+}
+
+void ofApp::finishSongLoad()
+{
+    if (m_videoLoaded) m_videoClipSource.finishLoading();
+    m_previousSongPartIdx = 0;
+    m_songLoading = false;
+    ofLogNotice() << "song " << m_setlist[m_currentSongIndex] << " loaded in "
+                  << ofGetElapsedTimeMillis() - m_songLoadStartMs << " ms (" << m_songLoadFrames << " frames)";
+
+    // hot start: MIDI Start already received during the load
+    if (m_isPlaying) startVideoPlayback();
+}
+
+bool ofApp::loadSongStructure()
+{
+    string songName = m_setlist[m_currentSongIndex];
 
     m_songEvents.clear();
 
@@ -1003,19 +1117,9 @@ void ofApp::loadSong()
     }
     else {
         ofLogError() << "Impossible de charger " + filePath;
-        return;
+        return false;
     }
-
-    // load shaders
-    m_shadersSource.setup(m_songEvents);
-    
-    // load video clips
-    if (m_videoClipFiles.size() > 0)
-    {
-        string clipsRootDir = m_songsRootDir + songName + "/clips/";
-        m_videoMultiClipSource.loadVideos(clipsRootDir, m_videoClipFiles);
-    }
-    m_previousSongPartIdx = 0;
+    return true;
 }
 
 bool isCommandConsumed(MidiCommand cmd)
@@ -1387,7 +1491,7 @@ double ofApp::getCurrentSongTimeMs()
 void ofApp::startVideoPlayback()
 {
     float videoStartTime = getCurrentSongTimeMs() / 1000.0;
-    m_videoClipSource.playVideo(videoStartTime);
+    if (m_videoLoaded) m_videoClipSource.playVideo(videoStartTime);
     m_videoMultiClipSource.playVideos();
     m_extendSource = false;
     int currentSongPartIdx = getCurrentSongPartIdx();

@@ -4,7 +4,15 @@
 
 class Clip {
 public:
+    virtual ~Clip() = default;
+
+    // setup() must return quickly: heavy work is done by loadNext() and/or asynchronously
     virtual void setup(string path);
+    // performs one small loading step; returns false when there was nothing left to do
+    virtual bool loadNext();
+    // true once the clip can be played and safely released
+    virtual bool isLoaded() const;
+
     virtual void play();
     virtual void update();
     virtual void draw(int width, int height, uint32_t fps);

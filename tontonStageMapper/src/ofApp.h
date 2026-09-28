@@ -1,6 +1,9 @@
 #pragma once
 
 #include "ofMain.h"
+
+#include <deque>
+#include <functional>
 #include "ofxMidi.h"
 #include "ofxGui.h"
 
@@ -92,7 +95,11 @@ private:
     void loadMappingNodes();
     void loadHwConfig();
     void loadSetlist();
-    void loadSong();
+    // song loading, spread over frames (screens show the default shader meanwhile)
+    void beginSongLoad();
+    void runSongLoadSteps();
+    void finishSongLoad();
+    bool loadSongStructure();
     double getCurrentSongTimeMs();
     unsigned int getCurrentSongPartIdx();
     void startVideoPlayback();
@@ -166,6 +173,15 @@ private:
     
     // commands storage
     int m_loadNewSongIdx = -1;
+
+    // Done: step finished; More: call it again (next unit of work); Wait: async work pending, retry next frame
+    enum class LoadStep { Done, More, Wait };
+    std::deque<std::function<LoadStep()>> m_loadSteps;
+    bool m_songLoading = false;
+    uint64_t m_songLoadStartMs = 0;
+    unsigned int m_songLoadFrames = 0;
+    unsigned int m_songLoadStepIdx = 0;
+    double m_lastLoadUnitMs = 0.0;
     
     // incoming midi commands
     std::vector<MidiCommand> m_incomingMidiCommands;

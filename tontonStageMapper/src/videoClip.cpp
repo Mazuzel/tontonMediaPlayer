@@ -2,9 +2,15 @@
 
 void VideoClip::setup(string path)
 {
-    m_player.load(path);
+    // asynchronous: GStreamer prerolls in its own threads, see isLoaded()
+    m_player.loadAsync(path);
     m_player.setLoopState(OF_LOOP_NONE);
     m_player.setVolume(0);
+}
+
+bool VideoClip::isLoaded() const
+{
+    return m_player.isLoaded();
 }
 
 void VideoClip::play()
