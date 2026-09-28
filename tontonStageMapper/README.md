@@ -1,6 +1,6 @@
 # Tonton Stage Mapper
 
-Linux only.
+Cross-platform openFrameworks app. Linux is the primary, first-class target (used live); other platforms are kept buildable.
 
 ## Addons
 - ofxGui, ofxXmlSettings (shipped with openFrameworks)

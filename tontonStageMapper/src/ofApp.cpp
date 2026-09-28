@@ -713,7 +713,12 @@ void ofApp::loadHwConfig() {
     ofxXmlSettings settings;
 
     // Load settings.xml from the directory next to the binary
-    std::string settingsPath = ofFilePath::getCurrentExeDir() + "settings.xml";
+    // On macOS, go up 3 levels from Contents/MacOS/ to the directory holding the .app
+    std::string settingsDir = ofFilePath::getCurrentExeDir();
+#ifdef TARGET_OSX
+    settingsDir += "../../../";
+#endif
+    std::string settingsPath = settingsDir + "settings.xml";
     
     map<int, string> midiInDevices = getMidiInDevices();
     vector<int> attributedMidiInDevices;  // list devices already resolved to dispatch properly virtual devices with identical names
