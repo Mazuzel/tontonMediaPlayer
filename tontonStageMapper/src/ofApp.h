@@ -20,6 +20,7 @@
 #include "tickCounter.h"
 #include "FrameProfiler.h"
 #include "FramePacer.h"
+#include "glitchTransition.h"
 
 #define QUAD_CORNER_HWIDTH 16
 #define TEXT_LIST_SPACING 15
@@ -152,6 +153,10 @@ private:
     // default video
     ofShader m_defaultShader;
     ofShader m_crtShader;  // CRT look on every screen
+
+    // song change transition, a last pass on the output image
+    GlitchTransition m_transition;
+    ofFbo* m_shownOutput = &m_fboMapping;  // what the output and control windows display
     bool m_isCrtShaderLoaded = false;
     bool m_isDefaultShaderLoaded;
     

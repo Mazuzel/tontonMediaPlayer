@@ -8,6 +8,7 @@
 #include "color.h"
 #include "VideoPlayerCloser.h"
 #include "crtShader.h"
+#include "glitchTransition.h"
 
 namespace fs = std::filesystem;
 
@@ -34,6 +35,7 @@ void ofApp::setup(){
     loadMappingNodes();
     
     m_fboMapping.allocate(1920, 1080, GL_RGBA);
+    m_transition.setup(m_fboMapping.getWidth(), m_fboMapping.getHeight());
     reallocateFbos();
     
     m_isDefaultShaderLoaded = m_defaultShader.load("shaders/default_150.vert", "shaders/bad_tv.frag");
@@ -446,6 +448,10 @@ void ofApp::draw(){
     }
     m_fboMapping.end();
     m_profiler.endGpu("mapping");
+
+    m_profiler.beginGpu("transition");
+    m_shownOutput = &m_transition.apply(m_fboMapping);
+    m_profiler.endGpu("transition");
     m_profiler.beginGpu("control");
     
     ofSetColor(255);
@@ -463,7 +469,7 @@ void ofApp::draw(){
 //    {
 //        m_fboMapping.draw(30, 20, ofGetWidth() - 60, ofGetHeight() - 40);
 //    }
-    m_fboMapping.draw(SCENO_VIEW_X, SCENO_VIEW_Y, ofGetWidth() - SCENO_VIEW_X, ofGetHeight() - SCENO_VIEW_Y);
+    m_shownOutput->draw(SCENO_VIEW_X, SCENO_VIEW_Y, ofGetWidth() - SCENO_VIEW_X, ofGetHeight() - SCENO_VIEW_Y);
     if (m_setupMappingMode) drawMappingSetupLabels();
     
     if (m_showControls)
@@ -519,7 +525,7 @@ void ofApp::drawMapping(ofEventArgs& args){
     // other GL context: CPU timing only (GL queries are not shared between contexts)
     ScopedCpuTimer outputTimer(m_profiler, "output");
     ofClear(0);
-    m_fboMapping.draw(0, 0, ofGetWidth(), ofGetHeight());
+    m_shownOutput->draw(0, 0, ofGetWidth(), ofGetHeight());
 }
 
 //--------------------------------------------------------------
@@ -825,6 +831,9 @@ void ofApp::prewarmVideoDecoding()
 
 void ofApp::beginSongLoad()
 {
+    // the transition starts with the load and plays its whole duration, whatever the load takes
+    m_transition.start(m_fboMapping);
+
     // screens show the default shader until the load completes (see drawInScreen)
     m_songLoading = true;
     m_songLoadStartMs = ofGetElapsedTimeMillis();
