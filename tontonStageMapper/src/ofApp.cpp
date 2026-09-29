@@ -7,6 +7,7 @@
 
 #include "color.h"
 #include "VideoPlayerCloser.h"
+#include "crtShader.h"
 
 namespace fs = std::filesystem;
 
@@ -39,10 +40,12 @@ void ofApp::setup(){
     m_extendedFboSource.at(1).allocate(1920, 1080, GL_RGBA);
     
     m_isDefaultShaderLoaded = m_defaultShader.load("shaders/default_150.vert", "shaders/bad_tv.frag");
-    m_tvFrameShader.load("shaders/default_150.vert", "shaders/cathodic.frag");
+    m_isCrtShaderLoaded = m_crtShader.setupShaderFromSource(GL_VERTEX_SHADER, kCrtVertexShader)
+        && m_crtShader.setupShaderFromSource(GL_FRAGMENT_SHADER, kCrtFragmentShader)
+        && m_crtShader.bindDefaults()
+        && m_crtShader.linkProgram();
     ofLog() << "init default shader";
     
-    m_isShaderVideoEffect1Loaded = m_shaderVideoEffect1.load("shaders/default_150.vert", "video_shaders/video_effect_1.frag");
     
     // OF's limiter catches up missed frames after a stall (runs at vsync rate until back on schedule):
     // pace the loop ourselves instead
@@ -69,9 +72,8 @@ void ofApp::setup(){
     m_gui.add(m_latencySlider.setup("latency", 50, 0, 300));
     m_gui.add(m_extendSource.setup("extend source", false));
     m_gui.add(m_showTvFrame.setup("show TV frame", true));
-    m_gui.add(m_unifyScreen.setup("unify screens", false));
+    m_gui.add(m_crtIntensity.setup("crt intensity", 0.6, 0.0, 1.0));
     m_gui.add(m_addSurfaceButton.setup("add surface"));
-    m_gui.add(m_toggleVideoEffect1.setup("video effect 1", false));
     m_gui.disableHeader();
     m_gui.setPosition(10, 45);
     m_gui.setDefaultWidth(SCENO_VIEW_X - 20);
@@ -207,17 +209,9 @@ void ofApp::update(){
     m_profiler.endCpu("video");
         
     // drawing into fbo
-    int startIndex = 0;
-    int endIndex = m_fboSources.size();
-    if (m_extendSource)
-    {
-        startIndex = -1;
-        endIndex = 0;
-    }
-    
     m_profiler.beginCpu("sources");
     m_profiler.beginGpu("sources");
-    if (m_extendSource || m_unifyScreen)
+    if (m_extendSource && !isFullscreenMode())
     {
         ofFbo& fbo = m_extendedFboSource.getTarget();
         drawInScreen(0, fbo, currentSongPartIdx, currentTick);
@@ -237,69 +231,41 @@ void ofApp::update(){
     m_profiler.endGpu("sources");
     m_profiler.endCpu("sources");
 
-    if (m_toggleVideoEffect1 && m_isPlaying)
+    // CRT pass, the same look everywhere: the big screen is one giant TV, each small screen a TV of the wall
+    m_profiler.beginGpu("crt");
+    for (uint32_t i = 0; i < m_fboSources.size(); i++)
     {
-        m_profiler.beginGpu("effect1");
-        for (uint32_t i = 0; i < m_fboSources.size(); i++)
+        ofFbo& source = m_fboSources[i].getSource();
+        ofFbo& target = m_fboSources[i].getTarget();
+        target.begin();
+        ofClear(0);
+        if (m_isCrtShaderLoaded)
         {
-            // video effect 1
-            ofFbo& fboTarget = m_fboSources[i].getTarget();
-            ofFbo& fboSource = m_fboSources[i].getSource();
-            fboTarget.begin();
-            
-            m_shaderVideoEffect1.begin();
-            m_shaderVideoEffect1.setUniform1f("time", ofGetElapsedTimef());
-            m_shaderVideoEffect1.setUniform2f("resolution", fboTarget.getWidth(), fboTarget.getHeight());
-            m_shaderVideoEffect1.setUniform1f("bpm", 60.0f);
-            m_shaderVideoEffect1.setUniform1i("screenId", i);
-            m_shaderVideoEffect1.setUniform1f("exposure", 1.0f);
-            m_shaderVideoEffect1.setUniform1f("intensity1", 1.0);
-            m_shaderVideoEffect1.setUniformTexture("tex0", m_fboSources[i].getSource().getTexture(), 1);
-
-            fboSource.draw(0, 0, fboTarget.getWidth(), fboTarget.getHeight());
-            
-            m_shaderVideoEffect1.end();
-            
-            fboTarget.end();
-            m_fboSources[i].swap();
+            m_crtShader.begin();
+            m_crtShader.setUniform1f("time", ofGetElapsedTimef());
+            m_crtShader.setUniform1f("intensity", m_crtIntensity);
+            m_crtShader.setUniform2f("resolution", source.getWidth(), source.getHeight());
+            m_crtShader.setUniform1i("screenId", i);
+            m_crtShader.setUniformTexture("texture0", source.getTexture(), 1);
         }
-        m_profiler.endGpu("effect1");
-    }
-
-    
-    if (!m_unifyScreen)
-    {
-        m_profiler.beginGpu("tvFrame");
-        for (uint32_t i = 0; i < m_fboSources.size(); i++)
+        if (m_showTvFrame && !m_extendSource && !isFullscreenMode())
         {
-            
-            ofFbo& source = m_fboSources[i].getSource();
-            ofFbo& target = m_fboSources[i].getTarget();
-            target.begin();
-            ofClear(0);
-            m_tvFrameShader.begin();
-            m_tvFrameShader.setUniform1f("time", ofGetElapsedTimef());
-            m_tvFrameShader.setUniform2f("resolution", target.getWidth(), target.getHeight());
-            m_tvFrameShader.setUniform1i("screenId", i);
-            m_tvFrameShader.setUniformTexture("texture0", source.getTexture(), 1 );
-            if (m_showTvFrame && (!m_extendSource || m_quadSurfaces.size() == 1))
-            {
-                unsigned int drawingWidth = (unsigned int)(source.getWidth() * 0.79);
-                unsigned int drawingHeight = (unsigned int)(source.getHeight() * 0.88);
-                unsigned int x = (unsigned int)(source.getWidth() * 0.04);
-                unsigned int y = (unsigned int)(source.getHeight() * 0.07);
-                source.draw(x, y, drawingWidth, drawingHeight);
-            }
-            else
-            {
-                source.draw(0, 0, source.getWidth(), source.getHeight());
-            }
-            m_tvFrameShader.end();
-            target.end();
-            m_fboSources[i].swap();
+            // image inset in the screen area of the TV frame picture
+            unsigned int drawingWidth = (unsigned int)(source.getWidth() * 0.79);
+            unsigned int drawingHeight = (unsigned int)(source.getHeight() * 0.88);
+            unsigned int x = (unsigned int)(source.getWidth() * 0.04);
+            unsigned int y = (unsigned int)(source.getHeight() * 0.07);
+            source.draw(x, y, drawingWidth, drawingHeight);
         }
-        m_profiler.endGpu("tvFrame");
+        else
+        {
+            source.draw(0, 0, source.getWidth(), source.getHeight());
+        }
+        if (m_isCrtShaderLoaded) m_crtShader.end();
+        target.end();
+        m_fboSources[i].swap();
     }
+    m_profiler.endGpu("crt");
 }
 
 void ofApp::drawInScreen(int screenId, ofFbo& fbo, int currentSongPartIdx, int currentTick)
@@ -482,7 +448,7 @@ void ofApp::draw(){
     {
         m_quadSurfaces[i].draw(m_fboSources[i].getSource().getTexture());
         
-        if (m_showTvFrame && !m_unifyScreen)
+        if (m_showTvFrame && !isFullscreenMode())
         {
             m_quadSurfaces[i].draw(m_tvFrame.getTexture(), true);
         }
@@ -973,6 +939,7 @@ void ofApp::finishSongLoad()
     if (m_videoLoaded) m_videoClipSource.finishLoading();
     m_previousSongPartIdx = 0;
     m_songLoading = false;
+    if (isFullscreenMode()) resetFboSources();  // the clip size is known now: size the fullscreen fbo on it
     ofLogNotice() << "song " << m_setlist[m_currentSongIndex] << " loaded in "
                   << ofGetElapsedTimeMillis() - m_songLoadStartMs << " ms (" << m_songLoadFrames << " frames)"
                   << (m_videoLoaded ? ", clip " + ofToString(m_videoClipSource.getWidth()) + "x" + ofToString(m_videoClipSource.getHeight()) : "");
@@ -1246,14 +1213,11 @@ void ofApp::keyPressed(int key){
             {
                 m_surfacesLock = true;
                 m_quadSurfaces.erase(m_quadSurfaces.begin() + m_quadMovedIdx);
-                m_fboSources.erase(m_fboSources.begin() + m_quadMovedIdx);  // keep one fbo per surface
+                resetFboSources();  // one fbo per surface; the mode may change with the surface count
                 m_quadMovedIdx = -1;
                 m_surfacesLock = false;
                 computeTexturePickers();
             }
-            break;
-        case 'r':
-            m_tvFrameShader.load("shaders/default_150.vert", "shaders/cathodic.frag");
             break;
         case 'c':
             m_showControls = !m_showControls;
@@ -1546,8 +1510,7 @@ void ofApp::addSurface()
     vertices[3].y = 100;
     quadSurface.setVertices(vertices);
     m_quadSurfaces.push_back(quadSurface);
-    auto& ref = m_fboSources.emplace_back();
-    autoAllocateFbo(ref, quadSurface.getVertices());
+    resetFboSources();  // the mode may change with the surface count
     computeTexturePickers();
     
     m_surfacesLock = false;
@@ -1574,10 +1537,37 @@ ofVec2f ofApp::translateMappingFboCoordToScreen(ofVec2f fboCoord)
     return ofVec2f(xQuadInScreen, yquadInScreen);
 }
 
+bool ofApp::isFullscreenMode() const
+{
+    // a mapping with a single surface (mapping_mono) is the big screen: clean clip, CRT look, no TV frame
+    return m_quadSurfaces.size() == 1;
+}
+
 void ofApp::autoAllocateFbo(PingPong<ofFbo>& pfbo, std::vector<Vec3> quadVertices)
 {
     unsigned int width = 400;
     unsigned int height = 400;
+    if (isFullscreenMode())
+    {
+        // the quad's footprint in the output, capped to 1920x1080 and to the clip size (never upscale)
+        float minX = quadVertices[0].x, maxX = minX, minY = quadVertices[0].y, maxY = minY;
+        for (auto& vertex : quadVertices)
+        {
+            minX = std::min(minX, vertex.x); maxX = std::max(maxX, vertex.x);
+            minY = std::min(minY, vertex.y); maxY = std::max(maxY, vertex.y);
+        }
+        width = std::min(1920.0f, maxX - minX);
+        height = std::min(1080.0f, maxY - minY);
+        if (m_videoLoaded && !m_songLoading && m_videoClipSource.getWidth() > 0)
+        {
+            width = std::min(width, (unsigned int)m_videoClipSource.getWidth());
+            height = std::min(height, (unsigned int)m_videoClipSource.getHeight());
+        }
+        width = std::max(width, 1u);
+        height = std::max(height, 1u);
+    }
+    if (pfbo.at(0).isAllocated() && pfbo.at(0).getWidth() == width && pfbo.at(0).getHeight() == height) return;
+    if (isFullscreenMode()) ofLogNotice() << "fullscreen fbo: " << width << "x" << height;
     pfbo.at(0).allocate(width, height, GL_RGBA);
     pfbo.at(1).allocate(width, height, GL_RGBA);
 }

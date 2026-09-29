@@ -106,6 +106,7 @@ private:
     void startVideoPlayback();
     void stopVideoPlayback();
     void addSurface();
+    bool isFullscreenMode() const;
     void autoAllocateFbo(PingPong<ofFbo>& pfbo, std::vector<Vec3> quadVertices);
     void computeTexturePickers();
     void resetFboSources();
@@ -151,7 +152,8 @@ private:
     
     // default video
     ofShader m_defaultShader;
-    ofShader m_tvFrameShader;
+    ofShader m_crtShader;  // CRT look on every screen
+    bool m_isCrtShaderLoaded = false;
     bool m_isDefaultShaderLoaded;
     
     // setlist data and state
@@ -203,11 +205,7 @@ private:
     ofxButton m_addSurfaceButton;
     ofxToggle m_extendSource;
     ofxToggle m_showTvFrame;
-    ofxToggle m_unifyScreen;
-    ofxToggle m_toggleVideoEffect1;
-    
-    bool m_isShaderVideoEffect1Loaded = false;
-    ofShader m_shaderVideoEffect1;
+    ofxFloatSlider m_crtIntensity;
     
     bool m_surfacesLock = false;
     
