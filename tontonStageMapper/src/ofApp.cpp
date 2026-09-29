@@ -352,6 +352,7 @@ void ofApp::drawLayers(const songEvent& part, ofFbo& fbo, int screenId)
     float songTime = getCurrentSongTimeMs() / 1000.0f;
 
     float beatInPart = beat - part.tick;
+    bool drawnAny = false;
     for (auto& layer : part.layers)
     {
         if (beatInPart < layer.startBeat || (layer.endBeat >= 0 && beatInPart >= layer.endBeat)) continue;
@@ -363,6 +364,7 @@ void ofApp::drawLayers(const songEvent& part, ofFbo& fbo, int screenId)
         {
             ofShader* shader = m_shaderLibrary.get(layer.shader);
             if (shader == nullptr) continue;
+            drawnAny = true;
             shader->begin();
             shader->setUniform2f("resolution", width, height);
             shader->setUniform1f("time", songTime);
@@ -390,11 +392,13 @@ void ofApp::drawLayers(const songEvent& part, ofFbo& fbo, int screenId)
             if (!m_videoLoaded) continue;
             content = glm::vec2(m_videoClipSource.getWidth(), m_videoClipSource.getHeight());
         }
-        if (content.x <= 0 || content.y <= 0) content = glm::vec2(width, height);
+        if (content.x <= 0 || content.y <= 0) continue;  // missing clip, or video not ready yet: nothing to show
         float fit = layer.cover ? std::max(width / content.x, height / content.y) : std::min(width / content.x, height / content.y);
         fit *= layer.size;
         if (layer.cover && layer.motion != LayerMotion::None && layer.motion != LayerMotion::Pulse) fit *= 1.15f;  // moves don't uncover the edges
         glm::vec2 drawn = content * fit;
+
+        drawnAny = true;
 
         LayerTransform motion = layerMotion(layer.motion, layer.amount, beat, screenId);
         ofPushMatrix();
@@ -424,6 +428,9 @@ void ofApp::drawLayers(const songEvent& part, ofFbo& fbo, int screenId)
         ofPopMatrix();
     }
     ofEnableBlendMode(OF_BLENDMODE_ALPHA);
+
+    // no layer on this screen at this moment: static noise rather than a black screen
+    if (!drawnAny) drawDefaultShader(fbo, screenId);
 }
 
 void ofApp::drawDefaultShader(ofFbo& fbo, int screenId)
@@ -934,9 +941,6 @@ void ofApp::prewarmVideoDecoding()
 
 void ofApp::beginSongLoad()
 {
-    // the transition starts with the load and plays its whole duration, whatever the load takes
-    m_transition.start(m_fboMapping);
-
     // screens show the default shader until the load completes (see drawInScreen)
     m_songLoading = true;
     m_songLoadStartMs = ofGetElapsedTimeMillis();
@@ -951,11 +955,16 @@ void ofApp::beginSongLoad()
     m_videoLoaded = false;
 
     // the structure is parsed synchronously (fast): MIDI part jumps received during the load need it
+    int previousMappingSetupIdx = m_mappingSetupIdx;
     if (!loadSongStructure())
     {
         m_songLoading = false;
         return;
     }
+
+    // the transition marks a mapping change (TV wall <-> fullscreen) and plays its whole duration,
+    // whatever the load takes; between two songs on the same mapping, the load is seamless
+    if (m_mappingSetupIdx != previousMappingSetupIdx) m_transition.start(m_fboMapping);
 
     string songDir = m_songsRootDir + m_setlist[m_currentSongIndex];
 
