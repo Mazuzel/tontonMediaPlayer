@@ -91,6 +91,7 @@ public:
 private:
     void drawInScreen(int screenId, ofFbo& fbo, int currentSongPartIdx, int currentTick);
     void drawExtendedScreen();
+    void drawDefaultShader(ofFbo& fbo, int screenId);  // bad tv noise
     void drawMappingSetup();
     void saveMappingNodes();
     void loadMappingNodes();

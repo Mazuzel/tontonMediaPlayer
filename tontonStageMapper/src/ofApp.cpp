@@ -311,33 +311,34 @@ void ofApp::drawInScreen(int screenId, ofFbo& fbo, int currentSongPartIdx, int c
                 drawn = true;
             }
             
-            if(!drawn){
-                m_defaultShader.begin();
-                m_defaultShader.setUniform1f("time", ofGetElapsedTimef() * (1 + 0.001 * screenId) + screenId * 7);
-                m_defaultShader.setUniform1f("bpm", 60.0);
-                m_defaultShader.setUniform2f("resolution", fbo.getWidth(), fbo.getHeight());
-                m_defaultShader.setUniform1i("screenId", screenId);
-                ofSetColor(255, 128, 200);
-                ofDrawRectangle(0, 0, fbo.getWidth(), fbo.getHeight());
-                ofSetColor(255);
-                m_defaultShader.end();
-            }
+        }
+
+        // nothing to show in this part: static noise rather than a black screen
+        if (!drawn && m_shadersSource.getCurrentShader(currentTick) == nullptr)
+        {
+            drawDefaultShader(fbo, screenId);
         }
         // TODO 24 tick per beat for tonton media player, tmp way to pass info
         m_shadersSource.draw(fbo.getWidth(), fbo.getHeight(), currentTick, getCurrentSongTimeMs() / 1000.0, screenId);
     }
-    else if (m_isDefaultShaderLoaded)
+    else
     {
-        m_defaultShader.begin();
-        m_defaultShader.setUniform1f("time", ofGetElapsedTimef());
-        m_defaultShader.setUniform1f("bpm", 60.0);
-        m_defaultShader.setUniform2f("resolution", fbo.getWidth(), fbo.getHeight());
-        m_defaultShader.setUniform1i("screenId", screenId);
-        ofDrawRectangle(0, 0, fbo.getWidth(), fbo.getHeight());
-        m_defaultShader.end();
+        drawDefaultShader(fbo, screenId);
     }
     
     fbo.end();
+}
+
+void ofApp::drawDefaultShader(ofFbo& fbo, int screenId)
+{
+    if (!m_isDefaultShaderLoaded) return;
+    m_defaultShader.begin();
+    m_defaultShader.setUniform1f("time", ofGetElapsedTimef());
+    m_defaultShader.setUniform1f("bpm", 60.0);
+    m_defaultShader.setUniform2f("resolution", fbo.getWidth(), fbo.getHeight());
+    m_defaultShader.setUniform1i("screenId", screenId);
+    ofDrawRectangle(0, 0, fbo.getWidth(), fbo.getHeight());
+    m_defaultShader.end();
 }
 
 void ofApp::computeTexturePickers()
@@ -1481,7 +1482,7 @@ double ofApp::getCurrentSongTimeMs()
         }
         else
         {
-            // we are in the current part
+            // we are in the current part (the last part has no end: time keeps running there)
             msTime += 1000.0 * (m_tickCounter.getTickCount() - (m_songEvents[i].tick * m_ticksPerBeat)) / m_ticksPerBeat / m_songEvents[i].bpm * 60.0;
             break;
         }
