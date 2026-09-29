@@ -34,7 +34,14 @@ void VideoMultiClipSource::loadVideos(std::string videoDirectory, std::vector<st
         
         ofDirectory dirTest(fullPath);
         std::unique_ptr<Clip> newClip;
-        if (dirTest.isDirectory())
+        if (!dirTest.exists())
+        {
+            // an empty clip keeps the indices of the others; a video that doesn't exist would be
+            // waited for until the load timeout
+            ofLogWarning() << "clip not found: " << fullPath;
+            newClip = std::make_unique<Clip>();
+        }
+        else if (dirTest.isDirectory())
         {
             newClip = std::make_unique<ImageSequence>();
         }
