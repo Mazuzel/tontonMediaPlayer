@@ -1009,7 +1009,7 @@ bool ofApp::loadSongStructure()
         for (int i = 0; i < numberOfParts; i++) {
             settings.pushTag("songpart", i);
             songEvent e;
-            e.bpm = settings.getValue("bpm", 0.0);
+            e.bpm = settings.getValue("bpm", 120.0);  // same default as elektron_player
             e.programName = settings.getValue("program", "F16");
             if (settings.tagExists("tick_len", 0))
             {
@@ -1470,9 +1470,10 @@ double ofApp::getCurrentSongTimeMs()
     double msTime = 0.0;
     if (m_songEvents.size() == 0) return msTime;
 
-    for (int i = 0; i < m_songEvents.size() - 1; i++)
+    for (size_t i = 0; i < m_songEvents.size(); i++)
     {
-        if (m_tickCounter.getTickCount() >= m_songEvents[i + 1].tick * m_ticksPerBeat)
+        bool lastPart = (i + 1 == m_songEvents.size());
+        if (!lastPart && m_tickCounter.getTickCount() >= m_songEvents[i + 1].tick * m_ticksPerBeat)
         {
             // we already passed this whole part, we sum it
             unsigned int partTicksCount = m_songEvents[i + 1].tick - m_songEvents[i].tick;

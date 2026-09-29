@@ -36,47 +36,40 @@ void ShadersSource::setup(std::vector<songEvent> songEvents)
     }
 }
 
+int ShadersSource::partIndexAt(int ticks)
+{
+    // recomputed from the ticks every time: jumps backward (part changes by MIDI) are followed too
+    int index = 0;
+    while (index + 1 < (int)m_events.size() && ticks >= m_events[index + 1].tick) index++;
+    if (index != m_currentSongPartIndex)
+    {
+        m_currentSongPartIndex = index;
+        ofLog() << "shaders: song part " << index;
+    }
+    return index;
+}
+
 void ShadersSource::draw(int targetWidth, int targetHeight, int ticks, float time, int screenId)
 {
-    if (m_events.size() == 0) return;
-    
-    while (m_currentSongPartIndex + 1 < m_events.size() && ticks >= m_events[m_currentSongPartIndex + 1].tick)  // last part: no next one to read
-    {
-        m_currentSongPartIndex += 1;
-        ofLog() << "playback switched automatically to song part " << m_currentSongPartIndex;
-    }
+    ofShader* shader = getCurrentShader(ticks);
+    if (shader == nullptr) return;
 
-    if (m_currentSongPartIndex > m_events.size() -1) return;
-
-    if (m_events[m_currentSongPartIndex].shader.length() > 0)
-    {
-        ofSetColor(255);
-        m_shaders[m_events[m_currentSongPartIndex].shader].begin();
-        m_shaders[m_events[m_currentSongPartIndex].shader].setUniform1f("time", time);
-        m_shaders[m_events[m_currentSongPartIndex].shader].setUniform1f("bpm", m_events[m_currentSongPartIndex].bpm);
-        m_shaders[m_events[m_currentSongPartIndex].shader].setUniform2f("resolution", targetWidth, targetHeight);
-        m_shaders[m_events[m_currentSongPartIndex].shader].setUniform1i("screenId", screenId);
-        ofDrawRectangle(0, 0, targetWidth, targetHeight);
-        m_shaders[m_events[m_currentSongPartIndex].shader].end();
-    }
+    const shaderEvent& event = m_events[m_currentSongPartIndex];
+    ofSetColor(255);
+    shader->begin();
+    shader->setUniform1f("time", time);
+    shader->setUniform1f("bpm", event.bpm);
+    shader->setUniform2f("resolution", targetWidth, targetHeight);
+    shader->setUniform1i("screenId", screenId);
+    ofDrawRectangle(0, 0, targetWidth, targetHeight);
+    shader->end();
 }
 
 ofShader* ShadersSource::getCurrentShader(int ticks)
 {
-    if (m_events.size() == 0) return nullptr;
-    
-    while (m_currentSongPartIndex + 1 < m_events.size() && ticks >= m_events[m_currentSongPartIndex + 1].tick)  // last part: no next one to read
-    {
-        m_currentSongPartIndex += 1;
-        ofLog() << "playback switched automatically to song part " << m_currentSongPartIndex;
-    }
-
-    if (m_currentSongPartIndex > m_events.size() -1) return nullptr;
-
-    if (m_events[m_currentSongPartIndex].shader.length() > 0)
-    {
-        return &m_shaders[m_events[m_currentSongPartIndex].shader];
-    }
-    
-    return nullptr;
+    if (m_events.empty()) return nullptr;
+    const std::string& name = m_events[partIndexAt(ticks)].shader;
+    if (name.empty()) return nullptr;
+    auto itr = m_shaders.find(name);
+    return itr != m_shaders.end() ? &itr->second : nullptr;
 }
