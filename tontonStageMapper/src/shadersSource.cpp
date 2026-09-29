@@ -40,7 +40,7 @@ void ShadersSource::draw(int targetWidth, int targetHeight, int ticks, float tim
 {
     if (m_events.size() == 0) return;
     
-    while (m_currentSongPartIndex < m_events.size() && ticks >= m_events[m_currentSongPartIndex + 1].tick)
+    while (m_currentSongPartIndex + 1 < m_events.size() && ticks >= m_events[m_currentSongPartIndex + 1].tick)  // last part: no next one to read
     {
         m_currentSongPartIndex += 1;
         ofLog() << "playback switched automatically to song part " << m_currentSongPartIndex;
@@ -65,7 +65,7 @@ ofShader* ShadersSource::getCurrentShader(int ticks)
 {
     if (m_events.size() == 0) return nullptr;
     
-    while (m_currentSongPartIndex < m_events.size() && ticks >= m_events[m_currentSongPartIndex + 1].tick)
+    while (m_currentSongPartIndex + 1 < m_events.size() && ticks >= m_events[m_currentSongPartIndex + 1].tick)  // last part: no next one to read
     {
         m_currentSongPartIndex += 1;
         ofLog() << "playback switched automatically to song part " << m_currentSongPartIndex;

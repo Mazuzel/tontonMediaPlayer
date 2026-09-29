@@ -114,15 +114,12 @@ private:
     std::map<int, std::string> getMidiInDevices();
     ofxMidiIn midiIn;
     
-    ofxMidiIn midiInKeyboardNotes;
-    
     // song structure and events
     std::vector<songEvent> m_songEvents;
 
     // internal video handlers
     VideoClipSource m_videoClipSource;
     std::vector<QuadSurface> m_quadSurfaces;
-    std::vector<uint32_t> m_sourcesIds;
     std::vector<QuadSurface> m_texturePickers;
     std::vector<PingPong<ofFbo>> m_fboSources;  // fbo per quad for classic mode
     PingPong<ofFbo> m_extendedFboSource;  // unique fbo for extended mode
@@ -158,10 +155,6 @@ private:
     
     // midi IO
     unsigned int m_midiInputIdx = 0;
-    unsigned int m_keyboardNotesMidiInputIdx = 0;
-    
-    // keyboard note display color
-    ofColor m_keyboardNoteColor {0, 0, 0};
     
     // setlist
     std::string m_songsRootDir = "songs/";  // path to directory containing songs
@@ -202,7 +195,6 @@ private:
     ofxToggle m_extendSource;
     ofxToggle m_showTvFrame;
     ofxToggle m_unifyScreen;
-    ofxToggle m_enableMidiLightSource;
     ofxToggle m_toggleVideoEffect1;
     
     bool m_isShaderVideoEffect1Loaded = false;

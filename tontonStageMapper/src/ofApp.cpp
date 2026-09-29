@@ -27,12 +27,9 @@ void ofApp::setup(){
     ofSetLogLevel(OF_LOG_NOTICE);
     ofBackground(0);
     
-    m_keyboardNoteColor = ofColor(0, 0, 0);
-    
     loadHwConfig();
     
     m_quadSurfaces.push_back(QuadSurface());
-    m_sourcesIds.push_back(0);
     loadMappingNodes();
     
     resetFboSources();
@@ -63,12 +60,6 @@ void ofApp::setup(){
     // add ofApp as a listener
     midiIn.addListener(this);
     
-    if (m_keyboardNotesMidiInputIdx != m_midiInputIdx)
-    {
-        midiInKeyboardNotes.openPort(m_keyboardNotesMidiInputIdx);
-        midiInKeyboardNotes.ignoreTypes(true, true, true);
-    }
-    
     loadSetlist();
     prewarmVideoDecoding();
     
@@ -80,7 +71,6 @@ void ofApp::setup(){
     m_gui.add(m_showTvFrame.setup("show TV frame", true));
     m_gui.add(m_unifyScreen.setup("unify screens", false));
     m_gui.add(m_addSurfaceButton.setup("add surface"));
-    m_gui.add(m_enableMidiLightSource.setup("midi light", false));
     m_gui.add(m_toggleVideoEffect1.setup("video effect 1", false));
     m_gui.disableHeader();
     m_gui.setPosition(10, 45);
@@ -203,40 +193,6 @@ void ofApp::update(){
         }
     }
     
-    // process incoming keyboard midi notes
-    uint32_t baseOffset = 32;
-    m_keyboardNoteColor.r = max<int>(0, m_keyboardNoteColor.r - baseOffset);
-    m_keyboardNoteColor.g = max<int>(0, m_keyboardNoteColor.g - baseOffset);
-    m_keyboardNoteColor.b = max<int>(0, m_keyboardNoteColor.b - baseOffset);
-    if (m_enableMidiLightSource && midiInKeyboardNotes.isOpen() && midiInKeyboardNotes.hasWaitingMessages()) {
-        ofxMidiMessage message;
-        unsigned int msgCount = 0;
-        while(midiInKeyboardNotes.getNextMessage(message)) {
-            if (message.status == MIDI_NOTE_ON) {
-                m_keyboardNoteColor = ofColor(255, 200, 120);
-                
-                uint32_t red = (2 * message.value) % 255;
-                uint32_t green = (100 + 5 * message.value) % 255;
-                uint32_t blue = (255 - 3 * message.value) % 255;
-                
-                m_keyboardNoteColor.r = std::min<int>(255, m_keyboardNoteColor.r + red);
-                m_keyboardNoteColor.g = std::min<int>(255, m_keyboardNoteColor.g + green);
-                m_keyboardNoteColor.b = std::min<int>(255, m_keyboardNoteColor.b + blue);
-            }
-            else if (message.status == MIDI_NOTE_OFF)
-            {
-                uint32_t offset = 64;
-                m_keyboardNoteColor.r = std::max<int>(0, m_keyboardNoteColor.r - offset);
-                m_keyboardNoteColor.g = std::max<int>(0, m_keyboardNoteColor.g - offset);
-                m_keyboardNoteColor.b = std::max<int>(0, m_keyboardNoteColor.b - offset);
-            }
-            msgCount += 1;
-            if (msgCount > 10) {
-                break;  // safety
-            }
-        }
-    }
-
     // video decoding runs in GStreamer threads; this mostly measures frame uploads to textures
     m_profiler.beginCpu("video");
     if (m_isPlaying && !m_songLoading && (m_videoClipFiles.size() > 0))
@@ -272,23 +228,9 @@ void ofApp::update(){
     {
         for (uint32_t i = 0; i < m_fboSources.size(); i++)
         {
-            if (m_sourcesIds[i] == 0) // video source
-            {
-                ofFbo& fbo = m_fboSources[i].getTarget();
-                drawInScreen(i, fbo, currentSongPartIdx, currentTick);
-                m_fboSources[i].swap();
-            }
-            else if (m_sourcesIds[i] == 1) // midi light source
-            {
-                ofFbo& fbo = m_fboSources[i].getTarget();
-                fbo.begin();
-                ofSetColor(m_keyboardNoteColor);
-                ofDrawRectangle(0, 0, fbo.getWidth(), fbo.getHeight());
-                ofSetColor(255);
-                fbo.end();
-                m_fboSources[i].swap();
-            }
-
+            ofFbo& fbo = m_fboSources[i].getTarget();
+            drawInScreen(i, fbo, currentSongPartIdx, currentTick);
+            m_fboSources[i].swap();
         }
     }
 
@@ -330,7 +272,6 @@ void ofApp::update(){
         m_profiler.beginGpu("tvFrame");
         for (uint32_t i = 0; i < m_fboSources.size(); i++)
         {
-            if (m_sourcesIds[i] != 0) continue;  // not a video source
             
             ofFbo& source = m_fboSources[i].getSource();
             ofFbo& target = m_fboSources[i].getTarget();
@@ -447,7 +388,6 @@ void ofApp::computeTexturePickers()
     
     for (int i = 0; i < m_quadSurfaces.size(); i++)
     {
-        if ((m_sourcesIds.size() == m_quadSurfaces.size()) && (m_sourcesIds[i] != 0)) continue; // not a video source
 
         vector<Vec3> vertices = m_quadSurfaces[i].getVertices();
         for (auto vertice : vertices)
@@ -464,7 +404,6 @@ void ofApp::computeTexturePickers()
     // now, compute automated crops
     for (int i = 0; i < m_quadSurfaces.size(); i++)
     {
-        if ((m_sourcesIds.size() == m_quadSurfaces.size()) && (m_sourcesIds[i] != 0)) continue; // not a video source
 
         // compute normalized tex coords
         vector<Vec3> vertices = m_quadSurfaces[i].getVertices();
@@ -543,7 +482,7 @@ void ofApp::draw(){
     {
         m_quadSurfaces[i].draw(m_fboSources[i].getSource().getTexture());
         
-        if (m_showTvFrame && !m_unifyScreen && (m_sourcesIds[i] == 0))
+        if (m_showTvFrame && !m_unifyScreen)
         {
             m_quadSurfaces[i].draw(m_tvFrame.getTexture(), true);
         }
@@ -673,7 +612,6 @@ void ofApp::drawMappingSetup()
             ofSetColor(10, 250, 50);
             ofDrawBitmapString("x: delete", xc + QUAD_CORNER_HWIDTH, yc);
         }
-        ofDrawBitmapString("source: " + std::to_string(m_sourcesIds[i]), xc + QUAD_CORNER_HWIDTH, yc + 2 * QUAD_CORNER_HWIDTH);
         ofDrawRectangle(xc - QUAD_CORNER_HWIDTH, yc - QUAD_CORNER_HWIDTH, 2 * QUAD_CORNER_HWIDTH, 2 * QUAD_CORNER_HWIDTH);
     }
 
@@ -695,7 +633,6 @@ void ofApp::saveMappingNodes()
         settings.addTag("surface");
         settings.pushTag("surface", i);
         
-        settings.addValue("source", (int)(m_sourcesIds[i]));
         settings.addTag("vertices");
         settings.pushTag("vertices");
         vector<Vec3> vertices = m_quadSurfaces[i].getVertices();
@@ -727,14 +664,10 @@ void ofApp::loadMappingNodes()
     settings.pushTag("surfaces");
     int numberOfSurfaces = settings.getNumTags("surface");
     m_quadSurfaces.clear();
-    m_sourcesIds.clear();
     for (int i = 0; i < numberOfSurfaces; i++)
     {
         m_quadSurfaces.push_back(QuadSurface());
         settings.pushTag("surface", i);
-        
-        uint32_t source = settings.getValue("source", 0);
-        m_sourcesIds.push_back(source);
         
         settings.pushTag("vertices");
         
@@ -792,25 +725,6 @@ void ofApp::loadHwConfig() {
                     attributedMidiInDevices.push_back(index);
                     m_midiInputIdx = itr->first;
                     ofLog() << "found sceno control input device " << itr->first << ", " << itr->second;
-                    break;
-                }
-            }
-        }
-
-        {
-            string deviceId = settings.getValue("keyboard_notes_midi_device_id", "default");
-            // resolve port
-            for (auto itr = midiInDevices.begin(); itr != midiInDevices.end(); ++itr) {
-                if (itr->second.find(deviceId) != std::string::npos)
-                {
-                    // found
-                    unsigned int index = std::distance(midiInDevices.begin(), itr);
-                    if (std::count(attributedMidiInDevices.begin(), attributedMidiInDevices.end(), index)) {
-                        continue;
-                    }
-                    attributedMidiInDevices.push_back(index);
-                    m_keyboardNotesMidiInputIdx = itr->first;
-                    ofLog() << "found keyboard midi input device " << itr->first << ", " << itr->second;
                     break;
                 }
             }
@@ -1303,17 +1217,10 @@ void ofApp::keyPressed(int key){
             {
                 m_surfacesLock = true;
                 m_quadSurfaces.erase(m_quadSurfaces.begin() + m_quadMovedIdx);
-                m_sourcesIds.erase(m_sourcesIds.begin() + m_quadMovedIdx);
+                m_fboSources.erase(m_fboSources.begin() + m_quadMovedIdx);  // keep one fbo per surface
                 m_quadMovedIdx = -1;
                 m_surfacesLock = false;
-            }
-            break;
-        case 's':
-            if (m_quadMovedIdx >= 0 && m_surfacesLock == false)
-            {
-                m_surfacesLock = true;
-                m_sourcesIds[m_quadMovedIdx] = (m_sourcesIds[m_quadMovedIdx] + 1) % 2;  // hard coded (TODO): currently two sources types
-                m_surfacesLock = false;
+                computeTexturePickers();
             }
             break;
         case 'g':
@@ -1557,7 +1464,6 @@ void ofApp::addSurface()
     vertices[3].y = 100;
     quadSurface.setVertices(vertices);
     m_quadSurfaces.push_back(quadSurface);
-    m_sourcesIds.push_back(0);  // default to video source
     auto& ref = m_fboSources.emplace_back();
     autoAllocateFbo(ref, quadSurface.getVertices());
     computeTexturePickers();
