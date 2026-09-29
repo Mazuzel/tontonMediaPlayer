@@ -139,7 +139,7 @@ void ofApp::update(){
         {
             ofLog() << "Applying new tick value: " << cmd.value;
             m_tickCounter.forceTickValue(cmd.value * m_ticksPerBeat);
-            if (m_isPlaying && !m_songLoading)
+            if (m_isPlaying && !m_songLoading && m_videoLoaded)
             {
                 m_videoClipSource.playVideo(getCurrentSongTimeMs() / 1000.0);
             }
@@ -149,9 +149,9 @@ void ofApp::update(){
         {
             // start
             ofLog() << "Starting playback";
+            m_isPlaying = true;  // first: the song time given to the videos then includes the latency compensation
             if (!m_songLoading) startVideoPlayback();  // else started when the load completes
             cmd.consumed = true;
-            m_isPlaying = true;
         }
         else if (cmd.type == MidiCommandType::STOP)
         {
@@ -178,7 +178,7 @@ void ofApp::update(){
                 // m_extendSource = m_songEvents[partIdx].extendDisplay;
                 ofLog() << "[song_part_pc] Jumping to part " << partIdx
                         << " (tick " << m_songEvents[partIdx].tick << ")";
-                if (m_isPlaying && !m_songLoading)
+                if (m_isPlaying && !m_songLoading && m_videoLoaded)
                 {
                     m_videoClipSource.playVideo(getCurrentSongTimeMs() / 1000.0);
                     //m_videoMultiClipSource.playVideos();
@@ -745,7 +745,6 @@ void ofApp::loadHwConfig() {
 //        m_videoStartDelayMs = settings.getValue("video_start_delay_ms", 0);
 //        if (settings.tagExists("video_speed_change_delay_ms"))
 //        {
-//            m_videoClipSource.setSpeedChangeDelay(settings.getValue("video_speed_change_delay_ms", 30.0));
 //        }
 //        if (settings.tagExists("nb_ignored_startup_ticks"))
 //        {

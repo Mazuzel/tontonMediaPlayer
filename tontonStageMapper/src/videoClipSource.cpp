@@ -1,6 +1,20 @@
 #include "videoClipSource.h"
 #include "VideoPlayerCloser.h"
 
+namespace
+{
+	// after a start or a seek, GStreamer needs time to reach PLAYING: querying the position earlier
+	// reads garbage
+	const float kSeekSettleMs = 1000.0f;
+	// right after a seek, the remaining offset is corrected down to this (the seek lead is learned)
+	const float kFineToleranceMs = 25.0f;
+	const int kMaxFineSeeks = 3;
+	// during playback, only a real drift triggers a seek (a seek is a small visible jump)
+	const float kDriftToleranceMs = 60.0f;
+	const float kSyncCheckIntervalMs = 3000.0f;
+	const float kMaxSeekLeadMs = 250.0f;
+}
+
 void VideoClipSource::setup() {
 	m_videoPlayer.setVolume(0);
 
@@ -10,68 +24,54 @@ void VideoClipSource::setup() {
 	m_isPlaying = false;
 }
 
-void VideoClipSource::setSpeedChangeDelay(float speedChangeDelay)
-{
-	if (speedChangeDelay > 0)
-	{
-		m_speedChangeDelayMs = speedChangeDelay;
-	}
-}
-
 void VideoClipSource::closeVideo() {
 	VideoPlayerCloser::get().close(m_videoPlayer);
 	m_isPlaying = false;
 }
 
 void VideoClipSource::update(bool resync, float currentSongTimeMs, float& measuredDelayMs) {
-	
-	if (currentSongTimeMs >= m_NextPlaybackTimeSpeedCheck)
+
+	if (currentSongTimeMs >= m_nextSyncCheckMs)
 	{
 		float pct = m_videoPlayer.getPosition();
 		float duration = m_videoPlayer.getDuration();
+		if (pct < 0.0 || pct > 1.0 || duration <= 0.0)
+		{
+			m_nextSyncCheckMs = currentSongTimeMs + 500.0;  // position not available yet
+			m_videoPlayer.update();
+			return;
+		}
 		float videoTimeMs = 1000.0 * pct * duration;
 		measuredDelayMs = videoTimeMs - currentSongTimeMs;
-		m_NextPlaybackTimeSpeedCheck = currentSongTimeMs + 3000.0;
+		m_nextSyncCheckMs = currentSongTimeMs + kSyncCheckIntervalMs;
 
-		if (resync)
+		bool settling = m_seekPending;
+		if (settling)
 		{
-			if (measuredDelayMs > -40 && measuredDelayMs < 40)
-			{
-				if (m_videoPlayer.getSpeed() != 1.0)
-				{
-					m_videoPlayer.setSpeed(1.0);
-				}
-				ofLog() << "sync ok: " << measuredDelayMs << " cd=" << m_speedChangeDelayMs;
-				m_NextPlaybackTimeSpeedCheck = currentSongTimeMs + 20000.0;  // longer check delay
-			}
-			else
-			{
-				float delayCaped = std::min(100.0, max(-100.0, double(measuredDelayMs)));
-				delayCaped -= m_speedChangeDelayMs;
-				float newSpeed = 1.0 - delayCaped / 2800.0; // heuristic to provide slight overshoot and try to achieve better value when stopping
-				if (newSpeed > 1.0 && newSpeed < 1.01)
-				{
-					newSpeed = 1.01;  // else if does not seem to have any effect...
-				}
-				else if (newSpeed < 1.0 && newSpeed > 0.99)
-				{
-					newSpeed = 0.99;
-				}
+			// what remains after a seek is the time GStreamer took to resume: aim that much ahead next time
+			m_seekLeadMs = ofClamp(m_seekLeadMs - measuredDelayMs, 0.0f, kMaxSeekLeadMs);
+			m_seekPending = false;
+		}
 
-				m_nextTheoreticalPlaybackTime = videoTimeMs + newSpeed * 3000.0;
-
-				m_videoPlayer.setSpeed(newSpeed);
-				ofLog() << "sync not ok: " << measuredDelayMs << " (speed:" << newSpeed << ")" << " cd=" << m_speedChangeDelayMs;
-			}
+		// correct the position in one go: changing the speed instead blocks the main thread 20-100 ms
+		// per call, a seek 3-4 ms. Both clocks (video and MIDI) follow real time, so once the seek
+		// lead is learned, corrections are rare
+		float tolerance = settling && m_fineSeeks < kMaxFineSeeks ? kFineToleranceMs : kDriftToleranceMs;
+		if (resync && fabs(measuredDelayMs) > tolerance && currentSongTimeMs < 1000.0 * duration)
+		{
+			m_fineSeeks = settling ? m_fineSeeks + 1 : 0;
+			ofLog() << "video sync off by " << measuredDelayMs << " ms, seeking (lead " << m_seekLeadMs << " ms)";
+			seekTo(currentSongTimeMs, duration);
 		}
 	}
 
-	if (!resync && m_videoPlayer.getSpeed() != 1.0)
-	{
-		m_videoPlayer.setSpeed(1.0);
-	}
-
 	m_videoPlayer.update();
+}
+
+void VideoClipSource::seekTo(float songTimeMs, float duration) {
+	m_videoPlayer.setPosition(ofClamp((songTimeMs + m_seekLeadMs) / (1000.0 * duration), 0.0f, 1.0f));
+	m_seekPending = true;
+	m_nextSyncCheckMs = songTimeMs + kSeekSettleMs;
 }
 
 void VideoClipSource::loadVideo(std::string videoPath) {
@@ -87,22 +87,23 @@ bool VideoClipSource::isLoaded() const {
 }
 
 void VideoClipSource::finishLoading() {
-	m_videoPlayer.setSpeed(1.0);  // the player may be reused with the speed of the previous song
 	m_videoWidth = m_videoPlayer.getWidth();
 	m_videoHeight = m_videoPlayer.getHeight();
 }
 
 void VideoClipSource::playVideo(float initTime) {
 	float duration = m_videoPlayer.getDuration();
-	float pct = initTime / duration;
-	// ofLog() << "duration:" << duration << ", pct:" << pct;
 	m_videoPlayer.play();
-	if (pct > 0.0)
+	m_fineSeeks = 0;
+	if (duration > 0.0)
 	{
-		m_videoPlayer.setPosition(pct);
+		seekTo(initTime * 1000.0, duration);  // even from 0: the lead compensates the start latency
+	}
+	else
+	{
+		m_nextSyncCheckMs = initTime * 1000.0 + kSeekSettleMs;  // ms, like the song time it is compared to
 	}
 	m_isPlaying = true;
-	m_NextPlaybackTimeSpeedCheck = initTime;
 }
 
 // No need to take care of fbo.begin() and fbo.end() here.

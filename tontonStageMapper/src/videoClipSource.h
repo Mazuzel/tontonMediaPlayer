@@ -15,15 +15,17 @@ public:
 	int getWidth() const { return m_videoWidth; }
 	int getHeight() const { return m_videoHeight; }
 	void playVideo(float initTime);
-	void setSpeedChangeDelay(float speedChangeDelay);
 
 private:
 	int m_videoWidth;
 	int m_videoHeight;
 	ofVideoPlayer m_videoPlayer;
 	bool m_isPlaying;
-	float m_NextPlaybackTimeSpeedCheck = 0;
-	float m_speedChangeDelayMs = 30.0;
-	float m_nextTheoreticalPlaybackTime = 0.0;
+	void seekTo(float songTimeMs, float duration);
+
+	float m_nextSyncCheckMs = 0;
+	float m_seekLeadMs = 40.0f;  // learned: how far ahead to seek so the video lands on time
+	bool m_seekPending = false;  // the next check measures the result of a seek
+	int m_fineSeeks = 0;
 };
 
