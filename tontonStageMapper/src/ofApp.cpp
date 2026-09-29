@@ -10,6 +10,7 @@
 #include "crtShader.h"
 #include "glitchTransition.h"
 #include "mediaBudget.h"
+#include "VideoAudio.h"
 
 namespace fs = std::filesystem;
 
@@ -831,6 +832,7 @@ void ofApp::prewarmVideoDecoding()
         ofLogNotice() << "prewarming video decoding with " << videoPath;
         ofVideoPlayer player;
         player.loadAsync(videoPath);
+        disableAudio(player);
         VideoPlayerCloser::get().close(player);
         return;
     }

@@ -1,6 +1,7 @@
 #include "videoClipSource.h"
 #include "VideoPlayerCloser.h"
 #include "mediaBudget.h"
+#include "VideoAudio.h"
 
 namespace
 {
@@ -78,7 +79,7 @@ void VideoClipSource::seekTo(float songTimeMs, float duration) {
 void VideoClipSource::loadVideo(std::string videoPath) {
 	// asynchronous: GStreamer prerolls in its own threads, then call finishLoading()
 	m_videoPlayer.loadAsync(videoPath);
-	m_videoPlayer.setVolume(0.0);
+	disableAudio(m_videoPlayer);
 }
 
 bool VideoClipSource::isLoaded() const {

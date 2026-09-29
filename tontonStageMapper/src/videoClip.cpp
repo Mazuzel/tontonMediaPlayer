@@ -1,13 +1,14 @@
 #include "videoClip.h"
 #include "VideoPlayerCloser.h"
 #include "mediaBudget.h"
+#include "VideoAudio.h"
 
 void VideoClip::setup(string path)
 {
     // asynchronous: GStreamer prerolls in its own threads, see isLoaded()
     m_player.loadAsync(path);
+    disableAudio(m_player);
     m_player.setLoopState(OF_LOOP_NONE);
-    m_player.setVolume(0);
 }
 
 bool VideoClip::isLoaded() const
