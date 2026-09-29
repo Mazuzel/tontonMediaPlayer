@@ -24,12 +24,15 @@ behavior (`clip/clip.mp4`, `<clips>`, `<shader>`).
 ```
 
 - `type`: `shader`, `clips` (image sequences / videos of `clips/`, one per screen), `clip` (main clip)
-- `name` (shader): built-in `bg_pulse`, `bg_strobe`, `bg_stripes`, or a `data/shaders/<name>.frag`.
+- `name` (shader): built-in `bg_pulse`, `bg_strobe`, `bg_stripes`, `bg_tv_glow`, `bg_grime`, or a
+  `data/shaders/<name>.frag`.
   Uniforms: `resolution`, `time` (song seconds), `beat` (song beats), `bpm`, `screenId`
 - `files` (clips): comma separated, spread over the screens; `reaffect`: beats between rotations
 - `fps` (image sequences), `fit`: `cover` (default, fills the screen) or `contain` (whole image,
   for cut-out objects), `size`: relative size
 - `blend`: `normal` (default), `add`, `multiply`, `screen`
+- `screens`: `even`, `odd` or a list like `0,2,4` (default: all screens)
+- `start`, `end`: beats from the start of the part during which the layer is shown
 - `motion` (on the beat): `bounce`, `pulse`, `wobble`, `shake`, `drift`; `amount`: amplitude
 - `outline` (transparent images): `punk` (colored border changing on each beat), `collage` (white
   border and drop shadow)

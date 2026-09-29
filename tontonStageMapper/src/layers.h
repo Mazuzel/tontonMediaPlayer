@@ -8,7 +8,8 @@
 //   <layers>
 //       <layer type="shader" name="bg_pulse"/>
 //       <layer type="clips" files="flotte_cut,lasers_cut" fit="contain" size="0.8" motion="bounce" outline="punk"/>
-//       <layer type="shader" name="bg_strobe" blend="add"/>
+//       <layer type="clips" files="gerard_cut" screens="odd" start="8" end="30"/>
+//       <layer type="shader" name="bg_strobe" blend="add" start="16" end="32"/>
 //   </layers>
 //
 // Without <layers>, a part keeps the classic behavior (main clip, <clips>, <shader>).
@@ -29,6 +30,11 @@ struct LayerInfo
     ofBlendMode blend = OF_BLENDMODE_ALPHA;
     LayerMotion motion = LayerMotion::None;
     float amount = 1.0f;            // motion amplitude
+    std::vector<int> screens;       // screens showing the layer: "even", "odd" or "0,2,4" (empty: all)
+    bool evenScreens = false;
+    bool oddScreens = false;
+    float startBeat = 0.0f;         // shown from / until these beats, counted from the start of the part
+    float endBeat = -1.0f;          // (-1: until the end of the part)
     LayerOutline outline = LayerOutline::None;
 };
 
@@ -41,6 +47,9 @@ struct LayerTransform
 };
 
 LayerTransform layerMotion(LayerMotion motion, float amount, float beat, int screenId);
+
+void parseLayerScreens(const std::string& text, LayerInfo& layer);
+bool layerShownOnScreen(const LayerInfo& layer, int screenId);
 
 LayerType parseLayerType(const std::string& text);
 LayerMotion parseLayerMotion(const std::string& text);

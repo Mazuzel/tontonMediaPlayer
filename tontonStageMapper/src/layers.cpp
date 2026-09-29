@@ -41,6 +41,20 @@ LayerTransform layerMotion(LayerMotion motion, float amount, float beat, int scr
     return t;
 }
 
+void parseLayerScreens(const std::string& text, LayerInfo& layer)
+{
+    if (text == "even") layer.evenScreens = true;
+    else if (text == "odd") layer.oddScreens = true;
+    else for (auto& index : ofSplitString(text, ",", true, true)) layer.screens.push_back(ofToInt(index));
+}
+
+bool layerShownOnScreen(const LayerInfo& layer, int screenId)
+{
+    if (layer.evenScreens) return screenId % 2 == 0;
+    if (layer.oddScreens) return screenId % 2 == 1;
+    return layer.screens.empty() || std::count(layer.screens.begin(), layer.screens.end(), screenId) > 0;
+}
+
 LayerType parseLayerType(const std::string& text)
 {
     if (text == "clips") return LayerType::Clips;

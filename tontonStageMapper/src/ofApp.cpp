@@ -351,8 +351,11 @@ void ofApp::drawLayers(const songEvent& part, ofFbo& fbo, int screenId)
     float beat = getCurrentBeat();
     float songTime = getCurrentSongTimeMs() / 1000.0f;
 
+    float beatInPart = beat - part.tick;
     for (auto& layer : part.layers)
     {
+        if (beatInPart < layer.startBeat || (layer.endBeat >= 0 && beatInPart >= layer.endBeat)) continue;
+        if (!layerShownOnScreen(layer, screenId)) continue;
         ofEnableBlendMode(layer.blend);
         ofSetColor(255);
 
@@ -547,7 +550,6 @@ void ofApp::draw(){
 
     m_profiler.beginGpu("transition");
     m_shownOutput = &m_transition.apply(m_fboMapping);
-    m_profiler.beginGpu("control");
     
     ofSetColor(255);
     
@@ -972,16 +974,26 @@ void ofApp::beginSongLoad()
         return LoadStep::Done;
     });
 
-    m_loadSteps.push_back([this]() {
-        // layer shaders: compiled once, then cached for the next songs
-        for (auto& event : m_songEvents)
+    // layer shaders: one per step (a compile takes 10-30 ms), then cached for the next songs
+    auto layerShaders = std::make_shared<std::vector<std::string>>();
+    for (auto& event : m_songEvents)
+    {
+        for (auto& layer : event.layers)
         {
-            for (auto& layer : event.layers)
-            {
-                if (layer.type == LayerType::Shader) m_shaderLibrary.get(layer.shader);
-                if (layer.outline != LayerOutline::None) m_shaderLibrary.outline();
-            }
+            std::string name = layer.type == LayerType::Shader ? layer.shader : layer.outline != LayerOutline::None ? "outline" : "";
+            if (!name.empty() && std::count(layerShaders->begin(), layerShaders->end(), name) == 0) layerShaders->push_back(name);
         }
+    }
+    m_loadSteps.push_back([this, layerShaders]() {
+        if (layerShaders->empty()) return LoadStep::Done;
+        std::string name = layerShaders->back();
+        layerShaders->pop_back();
+        if (name == "outline") m_shaderLibrary.outline();
+        else m_shaderLibrary.get(name);
+        return layerShaders->empty() ? LoadStep::Done : LoadStep::More;
+    });
+
+    m_loadSteps.push_back([this]() {
         m_shadersSource.setup(m_songEvents);
         return LoadStep::Done;
     });
@@ -1195,6 +1207,9 @@ bool ofApp::loadSongStructure()
                     layer.motion = parseLayerMotion(settings.getAttribute("layer", "motion", "", j));
                     layer.amount = settings.getAttribute("layer", "amount", 1.0, j);
                     layer.outline = parseLayerOutline(settings.getAttribute("layer", "outline", "", j));
+                    parseLayerScreens(settings.getAttribute("layer", "screens", "", j), layer);
+                    layer.startBeat = settings.getAttribute("layer", "start", 0.0, j);
+                    layer.endBeat = settings.getAttribute("layer", "end", -1.0, j);
                     e.layers.push_back(layer);
                 }
                 settings.popTag();

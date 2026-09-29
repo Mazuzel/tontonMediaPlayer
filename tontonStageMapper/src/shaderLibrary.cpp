@@ -84,6 +84,109 @@ void main()
 }
 )";
 
+    // shared by the diffuse backgrounds: value noise and fractal noise
+    #define NOISE_FUNCTIONS R"(
+float hash(vec2 p)
+{
+    return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453);
+}
+
+float noise(vec2 p)
+{
+    vec2 i = floor(p);
+    vec2 f = fract(p);
+    f = f * f * (3.0 - 2.0 * f);
+    return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);
+}
+
+float fbm(vec2 p)
+{
+    float value = 0.0;
+    float amplitude = 0.5;
+    for (int i = 0; i < 5; i++)
+    {
+        value += amplitude * noise(p);
+        p *= 2.03;
+        amplitude *= 0.5;
+    }
+    return value;
+}
+)"
+
+    // a dark room lit only by a TV off screen: diffuse cold light flickering, changing "scene" every
+    // two beats, blurry shadows drifting, grain and vignette; a slight light bump on each beat
+    const char* kBgTvGlow = "#version 150\n"
+        "uniform vec2 resolution;\nuniform float time;\nuniform float beat;\nuniform int screenId;\nout vec4 outputColor;\n"
+        NOISE_FUNCTIONS R"(
+vec3 tvLight(float k)
+{
+    int i = int(mod(floor(k * 4.0), 4.0));
+    if (i == 0) return vec3(0.35, 0.55, 1.0);   // cold blue
+    if (i == 1) return vec3(0.55, 0.95, 0.6);   // sickly green
+    if (i == 2) return vec3(0.95, 0.92, 0.8);   // dirty white
+    return vec3(0.6, 0.4, 0.85);                // bruise purple
+}
+
+void main()
+{
+    vec2 uv = gl_FragCoord.xy / resolution;
+    vec2 p = uv - 0.5;
+    p.x *= resolution.x / resolution.y;
+    float id = float(screenId);
+
+    float scene = floor(beat / 2.0 + id * 0.37);
+    vec3 light = mix(tvLight(hash(vec2(scene, id))), tvLight(hash(vec2(scene + 1.0, id))), smoothstep(0.85, 1.0, fract(beat / 2.0 + id * 0.37)));
+    float flicker = 0.75 + 0.25 * noise(vec2(time * 9.0, id * 3.1));
+
+    vec2 source = vec2(0.2 * sin(time * 0.3 + id), -0.6);
+    float glow = exp(-2.0 * length(p - source));
+    float shadows = fbm(p * 2.2 + vec2(time * 0.05, time * 0.03) + id);
+
+    vec3 color = light * glow * flicker * (0.45 + 0.8 * shadows);
+    color *= 1.0 + 0.2 * exp(-6.0 * fract(beat));
+    color += (hash(gl_FragCoord.xy + fract(time * 13.0) * 97.0) - 0.5) * 0.09;
+    color *= smoothstep(1.15, 0.3, length(p));
+    outputColor = vec4(max(color, 0.0), 1.0);
+}
+)";
+
+    // grime: organic stains crawling in a sickly palette, "breathing" on each bar, worn VHS bands,
+    // scratches, dust and grain
+    const char* kBgGrime = "#version 150\n"
+        "uniform vec2 resolution;\nuniform float time;\nuniform float beat;\nuniform int screenId;\nout vec4 outputColor;\n"
+        NOISE_FUNCTIONS R"(
+void main()
+{
+    vec2 uv = gl_FragCoord.xy / resolution;
+    vec2 p = uv * vec2(resolution.x / resolution.y, 1.0) + float(screenId) * 1.7;
+
+    // worn VHS: a slow band shifting the picture sideways
+    float band = smoothstep(0.08, 0.0, abs(fract(uv.y * 0.5 - time * 0.07) - 0.5));
+    p.x += band * 0.04 * sin(time * 20.0);
+
+    float stains = fbm(p * 2.5 + vec2(0.0, time * 0.04));
+    float mold = fbm(p * 5.0 - vec2(time * 0.02, 0.0));
+    vec3 brown = vec3(0.12, 0.09, 0.06);
+    vec3 olive = vec3(0.36, 0.38, 0.12);
+    vec3 mustard = vec3(0.68, 0.56, 0.15);
+    vec3 pink = vec3(0.62, 0.36, 0.42);
+    vec3 color = mix(brown, olive, smoothstep(0.3, 0.7, stains));
+    color = mix(color, mustard, smoothstep(0.62, 0.8, mold) * 0.7);
+    color = mix(color, pink, smoothstep(0.7, 0.85, fbm(p * 3.0 + 4.2)) * 0.6);
+
+    // breathing on each bar
+    float breath = pow(sin(3.14159265 * fract(beat / 4.0)), 2.0);
+    color = (color - 0.25) * (1.0 + 0.35 * breath) + 0.25;
+
+    color *= 1.0 - 0.35 * band;
+    float scratch = step(0.996, hash(vec2(floor(uv.x * 240.0), floor(time * 12.0))));
+    float dust = step(0.9985, hash(floor(gl_FragCoord.xy / 2.0) + floor(time * 12.0)));
+    color += (scratch + dust) * 0.35;
+    color += (hash(gl_FragCoord.xy + fract(time * 7.0) * 53.0) - 0.5) * 0.1;
+    outputColor = vec4(clamp(color, 0.0, 1.0), 1.0);
+}
+)";
+
     // --- outline of a transparent image drawn through it (OF binds the drawn texture as src_tex_unit0)
     // style 1 "punk": colored border changing on each beat + black edge
     // style 2 "collage": white border + drop shadow
@@ -170,6 +273,8 @@ ofShader* ShaderLibrary::get(const std::string& name)
     if (name == "bg_pulse") return compileBuiltin(name, kBgPulse);
     if (name == "bg_strobe") return compileBuiltin(name, kBgStrobe);
     if (name == "bg_stripes") return compileBuiltin(name, kBgStripes);
+    if (name == "bg_tv_glow") return compileBuiltin(name, kBgTvGlow);
+    if (name == "bg_grime") return compileBuiltin(name, kBgGrime);
 
     auto shader = std::make_unique<ofShader>();
     if (!shader->load("shaders/default_150.vert", "shaders/" + name + ".frag"))
