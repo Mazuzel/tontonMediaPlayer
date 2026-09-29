@@ -82,6 +82,10 @@ std::vector<std::string> VideoMultiClipSource::budgetIssues() const {
     return issues;
 }
 
+glm::vec2 VideoMultiClipSource::clipSize(unsigned int videoIndex) const {
+    return videoIndex < m_clips.size() ? m_clips[videoIndex]->contentSize() : glm::vec2(0, 0);
+}
+
 void VideoMultiClipSource::playVideos() {
     for (unsigned int i = 0; i < m_clips.size(); i++)
     {

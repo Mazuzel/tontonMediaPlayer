@@ -1,0 +1,48 @@
+#pragma once
+
+#include "ofMain.h"
+
+// A song part can describe what each screen shows as a stack of layers, drawn in order into every
+// screen (a TV of the wall, or the single fullscreen surface):
+//
+//   <layers>
+//       <layer type="shader" name="bg_pulse"/>
+//       <layer type="clips" files="flotte_cut,lasers_cut" fit="contain" size="0.8" motion="bounce" outline="punk"/>
+//       <layer type="shader" name="bg_strobe" blend="add"/>
+//   </layers>
+//
+// Without <layers>, a part keeps the classic behavior (main clip, <clips>, <shader>).
+
+enum class LayerType { Shader, Clips, MainClip };
+enum class LayerMotion { None, Bounce, Pulse, Wobble, Shake, Drift };
+enum class LayerOutline { None, Punk, Collage };
+
+struct LayerInfo
+{
+    LayerType type = LayerType::Shader;
+    std::string shader;             // shader: built-in (bg_*) or data/shaders/<name>.frag
+    std::vector<int> clipIndices;   // clips: indices in the song's clip list, spread over the screens
+    uint32_t fps = 6;               // clips: image sequence rate
+    float reaffectEvery = 0;        // clips: beats between rotations of the clips over the screens (0: never)
+    bool cover = true;              // clips / clip: fill the screen (cropped), or "contain": whole image, for cut-out objects
+    float size = 1.0f;              // clips / clip: size relative to the fitted size
+    ofBlendMode blend = OF_BLENDMODE_ALPHA;
+    LayerMotion motion = LayerMotion::None;
+    float amount = 1.0f;            // motion amplitude
+    LayerOutline outline = LayerOutline::None;
+};
+
+// placement of a moving layer, computed from the beat position: a replay or a jump gives the same motion
+struct LayerTransform
+{
+    glm::vec2 offset {0, 0};  // in screen sizes
+    float scale = 1.0f;
+    float rotationDeg = 0.0f;
+};
+
+LayerTransform layerMotion(LayerMotion motion, float amount, float beat, int screenId);
+
+LayerType parseLayerType(const std::string& text);
+LayerMotion parseLayerMotion(const std::string& text);
+LayerOutline parseLayerOutline(const std::string& text);
+ofBlendMode parseLayerBlend(const std::string& text);

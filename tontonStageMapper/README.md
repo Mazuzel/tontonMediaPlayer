@@ -6,6 +6,34 @@ Cross-platform openFrameworks app. Linux is the primary, first-class target (use
 - ofxGui, ofxXmlSettings (shipped with openFrameworks)
 - https://github.com/danomatika/ofxMidi
 
+## Layers
+
+A song part can describe what each screen shows as a stack of layers, drawn in order into every
+screen (each TV of the wall, or the fullscreen surface). Without `<layers>`, a part keeps the classic
+behavior (`clip/clip.mp4`, `<clips>`, `<shader>`).
+
+```xml
+<songpart>
+    ...
+    <layers>
+        <layer type="shader" name="bg_stripes"/>
+        <layer type="clips" files="lasers_cut" fit="contain" size="0.85" motion="bounce" outline="punk"/>
+        <layer type="shader" name="bg_strobe" blend="add"/>
+    </layers>
+</songpart>
+```
+
+- `type`: `shader`, `clips` (image sequences / videos of `clips/`, one per screen), `clip` (main clip)
+- `name` (shader): built-in `bg_pulse`, `bg_strobe`, `bg_stripes`, or a `data/shaders/<name>.frag`.
+  Uniforms: `resolution`, `time` (song seconds), `beat` (song beats), `bpm`, `screenId`
+- `files` (clips): comma separated, spread over the screens; `reaffect`: beats between rotations
+- `fps` (image sequences), `fit`: `cover` (default, fills the screen) or `contain` (whole image,
+  for cut-out objects), `size`: relative size
+- `blend`: `normal` (default), `add`, `multiply`, `screen`
+- `motion` (on the beat): `bounce`, `pulse`, `wobble`, `shake`, `drift`; `amount`: amplitude
+- `outline` (transparent images): `punk` (colored border changing on each beat), `collage` (white
+  border and drop shadow)
+
 ## Media
 
 The app renders at 24 fps and sizes its buffers from where media are shown; media above that budget

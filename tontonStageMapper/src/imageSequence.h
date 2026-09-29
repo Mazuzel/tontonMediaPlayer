@@ -11,6 +11,7 @@ public:
     void draw(int width, int height, uint32_t fps);
     void release();
     std::string budgetIssue() const;
+    glm::vec2 contentSize() const { return {m_width, m_height}; }
 
 private:
     // checked on the first image of the sequence

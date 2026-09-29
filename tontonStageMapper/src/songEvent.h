@@ -1,5 +1,7 @@
 #pragma once
 
+#include "layers.h"
+
 struct ClipInfo {
     std::string name;
     unsigned int index;
@@ -17,4 +19,5 @@ struct songEvent {
     bool extendDisplay = false;
     unsigned int reaffectScreenEvery = 8;
     bool sameClipOnAllScreens = false;
+    std::vector<LayerInfo> layers;  // when not empty, replaces the classic main clip / clips / shader
 };

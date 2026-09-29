@@ -21,6 +21,7 @@
 #include "FrameProfiler.h"
 #include "FramePacer.h"
 #include "glitchTransition.h"
+#include "shaderLibrary.h"
 
 #define QUAD_CORNER_HWIDTH 16
 #define TEXT_LIST_SPACING 15
@@ -92,6 +93,8 @@ private:
     void drawInScreen(int screenId, ofFbo& fbo, int currentSongPartIdx, int currentTick);
     void drawExtendedScreen();
     void drawDefaultShader(ofFbo& fbo, int screenId);  // bad tv noise
+    void drawLayers(const songEvent& part, ofFbo& fbo, int screenId);
+    float getCurrentBeat();
     void drawMappingSetup();
     void saveMappingNodes();
     void loadMappingNodes();
@@ -158,6 +161,9 @@ private:
 
     // song change transition, a last pass on the output image
     GlitchTransition m_transition;
+
+    // shaders of the song part layers (built-in backgrounds + data/shaders)
+    ShaderLibrary m_shaderLibrary;
     ofFbo* m_shownOutput = &m_fboMapping;  // what the output and control windows display
     bool m_isCrtShaderLoaded = false;
     bool m_isDefaultShaderLoaded;

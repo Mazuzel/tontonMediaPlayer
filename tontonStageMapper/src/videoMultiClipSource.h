@@ -20,6 +20,7 @@ public:
     void playVideos();
     // "name: issue" for each clip over the render budget
     std::vector<std::string> budgetIssues() const;
+    glm::vec2 clipSize(unsigned int videoIndex) const;
 
 private:
     std::vector<std::string> m_videoNames;

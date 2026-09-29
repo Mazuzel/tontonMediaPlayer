@@ -11,6 +11,7 @@
 #include "glitchTransition.h"
 #include "mediaBudget.h"
 #include "VideoAudio.h"
+#include "layers.h"
 
 namespace fs = std::filesystem;
 
@@ -279,7 +280,11 @@ void ofApp::drawInScreen(int screenId, ofFbo& fbo, int currentSongPartIdx, int c
         ofBackground(50);
     }
     
-    if (m_isPlaying && !m_songLoading)
+    if (m_isPlaying && !m_songLoading && !m_songEvents.empty() && !m_songEvents[currentSongPartIdx].layers.empty())
+    {
+        drawLayers(m_songEvents[currentSongPartIdx], fbo, screenId);
+    }
+    else if (m_isPlaying && !m_songLoading)
     {
         bool drawn = false;
         if (m_videoLoaded)
@@ -328,6 +333,94 @@ void ofApp::drawInScreen(int screenId, ofFbo& fbo, int currentSongPartIdx, int c
     }
     
     fbo.end();
+}
+
+float ofApp::getCurrentBeat()
+{
+    // song position in beats, with the latency compensation of the "latency" slider
+    if (m_songEvents.empty()) return 0.0f;
+    float bpm = m_songEvents[getCurrentSongPartIdx()].bpm;
+    float latencyTicks = m_latencySlider / 1000.0f * bpm / 60.0f * m_ticksPerBeat;
+    return (m_tickCounter.getTickCount() + latencyTicks) / (float)m_ticksPerBeat;
+}
+
+void ofApp::drawLayers(const songEvent& part, ofFbo& fbo, int screenId)
+{
+    float width = fbo.getWidth();
+    float height = fbo.getHeight();
+    float beat = getCurrentBeat();
+    float songTime = getCurrentSongTimeMs() / 1000.0f;
+
+    for (auto& layer : part.layers)
+    {
+        ofEnableBlendMode(layer.blend);
+        ofSetColor(255);
+
+        if (layer.type == LayerType::Shader)
+        {
+            ofShader* shader = m_shaderLibrary.get(layer.shader);
+            if (shader == nullptr) continue;
+            shader->begin();
+            shader->setUniform2f("resolution", width, height);
+            shader->setUniform1f("time", songTime);
+            shader->setUniform1f("beat", beat);
+            shader->setUniform1f("bpm", part.bpm);
+            shader->setUniform1i("screenId", screenId);
+            ofDrawRectangle(0, 0, width, height);
+            shader->end();
+            continue;
+        }
+
+        // an image / video layer: which content, and its size (aspect kept, covering or contained in the screen)
+        glm::vec2 content;
+        int clipIndex = -1;
+        if (layer.type == LayerType::Clips)
+        {
+            if (layer.clipIndices.empty()) continue;
+            int rotation = layer.reaffectEvery > 0 ? (int)floor(beat / layer.reaffectEvery) : 0;
+            int count = layer.clipIndices.size();
+            clipIndex = layer.clipIndices[((screenId + rotation) % count + count) % count];
+            content = m_videoMultiClipSource.clipSize(clipIndex);
+        }
+        else
+        {
+            if (!m_videoLoaded) continue;
+            content = glm::vec2(m_videoClipSource.getWidth(), m_videoClipSource.getHeight());
+        }
+        if (content.x <= 0 || content.y <= 0) content = glm::vec2(width, height);
+        float fit = layer.cover ? std::max(width / content.x, height / content.y) : std::min(width / content.x, height / content.y);
+        fit *= layer.size;
+        if (layer.cover && layer.motion != LayerMotion::None && layer.motion != LayerMotion::Pulse) fit *= 1.15f;  // moves don't uncover the edges
+        glm::vec2 drawn = content * fit;
+
+        LayerTransform motion = layerMotion(layer.motion, layer.amount, beat, screenId);
+        ofPushMatrix();
+        ofTranslate(width * (0.5f + motion.offset.x), height * (0.5f + motion.offset.y));
+        ofRotateDeg(motion.rotationDeg);
+        ofScale(motion.scale);
+        ofTranslate(-drawn.x / 2, -drawn.y / 2);
+
+        ofShader* outline = layer.outline != LayerOutline::None ? m_shaderLibrary.outline() : nullptr;
+        if (outline != nullptr)
+        {
+            outline->begin();
+            outline->setUniform1f("seed", floor(ofGetElapsedTimef() * 12.0f));  // new line shape every 2 frames
+            outline->setUniform1i("style", layer.outline == LayerOutline::Punk ? 1 : 2);
+            outline->setUniform1f("thickness", std::min(content.x, content.y) * 0.025f);
+            outline->setUniform1f("beat", beat);
+        }
+        if (layer.type == LayerType::Clips)
+        {
+            m_videoMultiClipSource.draw(clipIndex, drawn.x, drawn.y, layer.fps);
+        }
+        else
+        {
+            m_videoClipSource.draw(drawn.x, drawn.y);
+        }
+        if (outline != nullptr) outline->end();
+        ofPopMatrix();
+    }
+    ofEnableBlendMode(OF_BLENDMODE_ALPHA);
 }
 
 void ofApp::drawDefaultShader(ofFbo& fbo, int screenId)
@@ -454,7 +547,6 @@ void ofApp::draw(){
 
     m_profiler.beginGpu("transition");
     m_shownOutput = &m_transition.apply(m_fboMapping);
-    m_profiler.endGpu("transition");
     m_profiler.beginGpu("control");
     
     ofSetColor(255);
@@ -881,6 +973,15 @@ void ofApp::beginSongLoad()
     });
 
     m_loadSteps.push_back([this]() {
+        // layer shaders: compiled once, then cached for the next songs
+        for (auto& event : m_songEvents)
+        {
+            for (auto& layer : event.layers)
+            {
+                if (layer.type == LayerType::Shader) m_shaderLibrary.get(layer.shader);
+                if (layer.outline != LayerOutline::None) m_shaderLibrary.outline();
+            }
+        }
         m_shadersSource.setup(m_songEvents);
         return LoadStep::Done;
     });
@@ -1073,6 +1174,31 @@ bool ofApp::loadSongStructure()
                 e.sameClipOnAllScreens = settings.getValue("same_clip_on_all_screens", 0) == 1;
             }
             e.extendDisplay = settings.getValue("extend_display", 0) == 1;
+            if (settings.tagExists("layers"))
+            {
+                settings.pushTag("layers");
+                for (int j = 0; j < settings.getNumTags("layer"); j++)
+                {
+                    LayerInfo layer;
+                    layer.type = parseLayerType(settings.getAttribute("layer", "type", "shader", j));
+                    layer.shader = settings.getAttribute("layer", "name", "", j);
+                    for (auto& file : ofSplitString(settings.getAttribute("layer", "files", "", j), ",", true, true))
+                    {
+                        if (std::count(m_videoClipFiles.begin(), m_videoClipFiles.end(), file) == 0) m_videoClipFiles.push_back(file);
+                        layer.clipIndices.push_back(getFirstOccurenceIndex(m_videoClipFiles, file));
+                    }
+                    layer.fps = settings.getAttribute("layer", "fps", 6, j);
+                    layer.reaffectEvery = settings.getAttribute("layer", "reaffect", 0.0, j);
+                    layer.size = settings.getAttribute("layer", "size", 1.0, j);
+                    layer.cover = settings.getAttribute("layer", "fit", "cover", j) != "contain";
+                    layer.blend = parseLayerBlend(settings.getAttribute("layer", "blend", "", j));
+                    layer.motion = parseLayerMotion(settings.getAttribute("layer", "motion", "", j));
+                    layer.amount = settings.getAttribute("layer", "amount", 1.0, j);
+                    layer.outline = parseLayerOutline(settings.getAttribute("layer", "outline", "", j));
+                    e.layers.push_back(layer);
+                }
+                settings.popTag();
+            }
             m_songEvents.push_back(e);
             settings.popTag();
         }

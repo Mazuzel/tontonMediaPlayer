@@ -5,6 +5,11 @@ void Clip::setup(string path)
     
 }
 
+glm::vec2 Clip::contentSize() const
+{
+    return {0, 0};
+}
+
 std::string Clip::budgetIssue() const
 {
     return "";

@@ -19,4 +19,6 @@ public:
     virtual void release();
     // what puts this clip over the render budget (see mediaBudget.h); empty when within
     virtual std::string budgetIssue() const;
+    // size of the images, (0, 0) when unknown
+    virtual glm::vec2 contentSize() const;
 };
