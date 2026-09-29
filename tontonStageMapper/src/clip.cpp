@@ -5,6 +5,11 @@ void Clip::setup(string path)
     
 }
 
+std::string Clip::budgetIssue() const
+{
+    return "";
+}
+
 bool Clip::loadNext()
 {
     return false;

@@ -1,5 +1,6 @@
 #include "videoClip.h"
 #include "VideoPlayerCloser.h"
+#include "mediaBudget.h"
 
 void VideoClip::setup(string path)
 {
@@ -30,6 +31,11 @@ void VideoClip::update()
 void VideoClip::draw(int width, int height, uint32_t fps)
 {
     m_player.draw(0, 0, width, height);
+}
+
+std::string VideoClip::budgetIssue() const
+{
+    return MediaBudget::videoIssue(m_player, MediaBudget::kTvScreenMaxSize, MediaBudget::kTvScreenMaxSize);
 }
 
 void VideoClip::release()

@@ -11,6 +11,7 @@ public:
     void update();
     void draw(int width, int height, uint32_t fps);
     void release();
+    std::string budgetIssue() const;
 
 private:
     ofVideoPlayer m_player;

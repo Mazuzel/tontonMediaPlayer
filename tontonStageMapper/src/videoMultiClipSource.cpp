@@ -65,6 +65,16 @@ bool VideoMultiClipSource::isLoaded() const {
     return true;
 }
 
+std::vector<std::string> VideoMultiClipSource::budgetIssues() const {
+    std::vector<std::string> issues;
+    for (size_t i = 0; i < m_clips.size(); i++)
+    {
+        std::string issue = m_clips[i]->budgetIssue();
+        if (!issue.empty()) issues.push_back(m_videoNames[i] + ": " + issue);
+    }
+    return issues;
+}
+
 void VideoMultiClipSource::playVideos() {
     for (unsigned int i = 0; i < m_clips.size(); i++)
     {

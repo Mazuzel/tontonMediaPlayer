@@ -1,5 +1,6 @@
 #include "videoClipSource.h"
 #include "VideoPlayerCloser.h"
+#include "mediaBudget.h"
 
 namespace
 {
@@ -89,6 +90,10 @@ bool VideoClipSource::isLoaded() const {
 void VideoClipSource::finishLoading() {
 	m_videoWidth = m_videoPlayer.getWidth();
 	m_videoHeight = m_videoPlayer.getHeight();
+}
+
+std::string VideoClipSource::budgetIssue() const {
+	return MediaBudget::videoIssue(m_videoPlayer, MediaBudget::kBigScreenMaxWidth, MediaBudget::kBigScreenMaxHeight);
 }
 
 void VideoClipSource::playVideo(float initTime) {

@@ -18,6 +18,8 @@ public:
     bool loadNext();
     bool isLoaded() const;
     void playVideos();
+    // "name: issue" for each clip over the render budget
+    std::vector<std::string> budgetIssues() const;
 
 private:
     std::vector<std::string> m_videoNames;

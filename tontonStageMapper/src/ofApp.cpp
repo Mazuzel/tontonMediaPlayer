@@ -9,6 +9,7 @@
 #include "VideoPlayerCloser.h"
 #include "crtShader.h"
 #include "glitchTransition.h"
+#include "mediaBudget.h"
 
 namespace fs = std::filesystem;
 
@@ -500,6 +501,12 @@ void ofApp::draw(){
         // current song
         ofSetColor(255);
         ofDrawBitmapString(m_setlist[m_currentSongIndex] + (m_songLoading ? "  (loading...)" : ""), 600, 15);
+        if (m_mediaBudgetIssues > 0)
+        {
+            ofSetColor(255, 150, 0);
+            ofDrawBitmapString(ofToString(m_mediaBudgetIssues) + " media over budget (see console)", 600, 30);
+            ofSetColor(255);
+        }
         ofSetColor(128);
         if (m_isPlaying)
         {
@@ -839,6 +846,7 @@ void ofApp::beginSongLoad()
     m_songLoadFrames = 0;
     m_songLoadStepIdx = 0;
     m_loadSteps.clear();
+    m_mediaBudgetIssues = 0;
 
     // release the previous song right away: never both songs in memory
     m_videoClipSource.closeVideo();
@@ -928,12 +936,33 @@ void ofApp::runSongLoadSteps()
     finishSongLoad();
 }
 
+void ofApp::reportMediaBudget()
+{
+    std::vector<std::string> issues;
+    if (m_videoLoaded)
+    {
+        std::string issue = m_videoClipSource.budgetIssue();
+        if (!issue.empty()) issues.push_back("clip/clip.mp4: " + issue);
+    }
+    for (auto& issue : m_videoMultiClipSource.budgetIssues()) issues.push_back("clips/" + issue);
+
+    string song = m_setlist[m_currentSongIndex];
+    for (auto& issue : issues) ofLogWarning("media budget") << song << "/" << issue;
+    if (!issues.empty())
+    {
+        ofLogWarning("media budget") << issues.size() << " media over budget in " << song
+                                     << ": tools/prepare_media.sh brings them within budget";
+    }
+    m_mediaBudgetIssues = issues.size();
+}
+
 void ofApp::finishSongLoad()
 {
     if (m_videoLoaded) m_videoClipSource.finishLoading();
     m_previousSongPartIdx = 0;
     m_songLoading = false;
     reallocateFbos();  // the song and its clip size are known now
+    reportMediaBudget();
     ofLogNotice() << "song " << m_setlist[m_currentSongIndex] << " loaded in "
                   << ofGetElapsedTimeMillis() - m_songLoadStartMs << " ms (" << m_songLoadFrames << " frames)"
                   << (m_videoLoaded ? ", clip " + ofToString(m_videoClipSource.getWidth()) + "x" + ofToString(m_videoClipSource.getHeight()) : "");
@@ -1540,10 +1569,9 @@ bool ofApp::isFullscreenMode() const
 
 namespace
 {
-    // resolution caps (see "Résolutions cibles" in the working doc)
-    const float kTvScreenMaxSize = 400.0f;
-    const float kBigScreenMaxWidth = 1920.0f;
-    const float kBigScreenMaxHeight = 1080.0f;
+    using MediaBudget::kTvScreenMaxSize;
+    using MediaBudget::kBigScreenMaxWidth;
+    using MediaBudget::kBigScreenMaxHeight;
 
     ofRectangle quadFootprint(const std::vector<Vec3>& vertices)
     {

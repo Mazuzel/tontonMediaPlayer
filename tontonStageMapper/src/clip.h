@@ -17,4 +17,6 @@ public:
     virtual void update();
     virtual void draw(int width, int height, uint32_t fps);
     virtual void release();
+    // what puts this clip over the render budget (see mediaBudget.h); empty when within
+    virtual std::string budgetIssue() const;
 };

@@ -101,6 +101,7 @@ private:
     void beginSongLoad();
     void runSongLoadSteps();
     void finishSongLoad();
+    void reportMediaBudget();
     bool loadSongStructure();
     double getCurrentSongTimeMs();
     unsigned int getCurrentSongPartIdx();
@@ -191,6 +192,7 @@ private:
     unsigned int m_songLoadFrames = 0;
     unsigned int m_songLoadStepIdx = 0;
     double m_lastLoadUnitMs = 0.0;
+    size_t m_mediaBudgetIssues = 0;  // media of the loaded song above the render budget
     
     // incoming midi commands
     std::vector<MidiCommand> m_incomingMidiCommands;

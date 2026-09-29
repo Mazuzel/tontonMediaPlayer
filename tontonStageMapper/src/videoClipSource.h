@@ -13,6 +13,7 @@ public:
 	bool isLoaded() const;
 	void finishLoading();
 	int getWidth() const { return m_videoWidth; }
+	std::string budgetIssue() const;
 	int getHeight() const { return m_videoHeight; }
 	void playVideo(float initTime);
 
