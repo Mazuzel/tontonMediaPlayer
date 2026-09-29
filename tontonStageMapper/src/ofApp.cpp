@@ -512,6 +512,7 @@ void ofApp::draw(){
 //        m_fboMapping.draw(30, 20, ofGetWidth() - 60, ofGetHeight() - 40);
 //    }
     m_fboMapping.draw(SCENO_VIEW_X, SCENO_VIEW_Y, ofGetWidth() - SCENO_VIEW_X, ofGetHeight() - SCENO_VIEW_Y);
+    if (m_setupMappingMode) drawMappingSetupLabels();
     
     if (m_showControls)
     {
@@ -610,14 +611,42 @@ void ofApp::drawMappingSetup()
         if (i == m_quadMovedIdx && m_quadMovedVertexIdx == -1)
         {
             ofSetColor(10, 250, 50);
-            ofDrawBitmapString("x: delete", xc + QUAD_CORNER_HWIDTH, yc);
         }
         ofDrawRectangle(xc - QUAD_CORNER_HWIDTH, yc - QUAD_CORNER_HWIDTH, 2 * QUAD_CORNER_HWIDTH, 2 * QUAD_CORNER_HWIDTH);
     }
 
     ofSetColor(255);
-    if (m_moveAllScreensTogether) ofSetColor(100, 255, 100);
-    ofDrawBitmapString("g: group screens handles", 200, 15);
+}
+
+void ofApp::drawMappingSetupLabels()
+{
+    // drawn in control window pixels: inside the mapping fbo, text is scaled down with the preview
+    // and would also be sent to the projector
+    ofPushMatrix();
+    ofTranslate(SCENO_VIEW_X + 10, SCENO_VIEW_Y + 10);
+    ofScale(2);
+    if (ofGetKeyPressed(OF_KEY_SHIFT))
+    {
+        ofDrawBitmapStringHighlight("GROUP MODE", 0, 12, ofColor(20, 160, 40), ofColor::white);
+    }
+    else
+    {
+        ofDrawBitmapStringHighlight("hold SHIFT to move screens as a group", 0, 12, ofColor(0, 0, 0, 200), ofColor(220));
+    }
+    ofPopMatrix();
+
+    if (m_quadMovedIdx >= 0 && m_quadMovedVertexIdx == -1 && m_quadMovedIdx < m_quadSurfaces.size())
+    {
+        vector<Vec3> vertices = m_quadSurfaces[m_quadMovedIdx].getVertices();
+        float xc = 0.25 * (vertices[0].x + vertices[1].x + vertices[2].x + vertices[3].x);
+        float yc = 0.25 * (vertices[0].y + vertices[1].y + vertices[2].y + vertices[3].y);
+        ofVec2f center = translateMappingFboCoordToScreen(ofVec2f(xc, yc));
+        ofPushMatrix();
+        ofTranslate(center.x + 2 * QUAD_CORNER_HWIDTH, center.y);
+        ofScale(2);
+        ofDrawBitmapStringHighlight("x: delete", 0, 4, ofColor(200, 30, 30), ofColor::white);
+        ofPopMatrix();
+    }
     ofSetColor(255);
 }
 
@@ -1223,8 +1252,6 @@ void ofApp::keyPressed(int key){
                 computeTexturePickers();
             }
             break;
-        case 'g':
-            m_moveAllScreensTogether = !m_moveAllScreensTogether;
         case 'r':
             m_tvFrameShader.load("shaders/default_150.vert", "shaders/cathodic.frag");
             break;
@@ -1261,7 +1288,20 @@ void ofApp::mouseMoved(int x, int y ){
 //--------------------------------------------------------------
 void ofApp::mouseDragged(int x, int y, int button){
 
-    if (m_setupMappingMode && m_quadMovedIdx >= 0)
+    if (m_setupMappingMode && !m_groupedVertices.empty())
+    {
+        auto fboCoordinates = translateMouseCoordToMappingFbo(ofVec2f(x, y));
+        float deltaX = fboCoordinates.x - m_groupDragOrigin.x;
+        float deltaY = fboCoordinates.y - m_groupDragOrigin.y;
+        for (auto& grouped : m_groupedVertices)
+        {
+            vector<Vec3> vertices = m_quadSurfaces[grouped.quadIdx].getVertices();
+            vertices[grouped.vertexIdx].x = grouped.origin.x + deltaX;
+            vertices[grouped.vertexIdx].y = grouped.origin.y + deltaY;
+            m_quadSurfaces[grouped.quadIdx].setVertices(vertices);
+        }
+    }
+    else if (m_setupMappingMode && m_quadMovedIdx >= 0)
     {
         auto fboCoordinates = translateMouseCoordToMappingFbo(ofVec2f(x, y));
 
@@ -1350,11 +1390,53 @@ void ofApp::mousePressed(int x, int y, int button){
                 }
             }
         }
+
+        m_groupedVertices.clear();
+        if (ofGetKeyPressed(OF_KEY_SHIFT) && m_quadMovedIdx >= 0)
+        {
+            grabHandleGroup(translateMouseCoordToMappingFbo(ofVec2f(x, y)));
+        }
+    }
+}
+
+void ofApp::grabHandleGroup(ofVec2f pressFbo)
+{
+    m_groupDragOrigin = pressFbo;
+
+    if (m_quadMovedVertexIdx < 0)
+    {
+        // center handle: all screens move together
+        for (int i = 0; i < m_quadSurfaces.size(); i++)
+        {
+            vector<Vec3> vertices = m_quadSurfaces[i].getVertices();
+            for (int j = 0; j < 4; j++) m_groupedVertices.push_back({i, j, vertices[j]});
+        }
+        return;
+    }
+
+    // corner handle: take along the corners of other screens lying close to the grabbed one.
+    // Measured on the vertices, not on the handles: handles are drawn outside their vertex, so two
+    // overlapping neighbours (the usual case on the TV wall) have handles pointing away from each other
+    Vec3 grabbed = m_quadSurfaces[m_quadMovedIdx].getVertices()[m_quadMovedVertexIdx];
+    const float maxGap = 3 * QUAD_CORNER_HWIDTH;  // a handle width and a half, on each axis
+    for (int i = 0; i < m_quadSurfaces.size(); i++)
+    {
+        vector<Vec3> vertices = m_quadSurfaces[i].getVertices();
+        for (int j = 0; j < 4; j++)
+        {
+            bool isGrabbed = (i == m_quadMovedIdx && j == m_quadMovedVertexIdx);
+            if (i == m_quadMovedIdx && !isGrabbed) continue;  // never deform the grabbed screen itself
+            if (isGrabbed || (fabs(vertices[j].x - grabbed.x) < maxGap && fabs(vertices[j].y - grabbed.y) < maxGap))
+            {
+                m_groupedVertices.push_back({i, j, vertices[j]});
+            }
+        }
     }
 }
 
 //--------------------------------------------------------------
 void ofApp::mouseReleased(int x, int y, int button){
+    m_groupedVertices.clear();
     m_quadMovedIdx = -1;
     m_quadMovedVertexIdx = -1;
     m_movedQuadVertices.clear();

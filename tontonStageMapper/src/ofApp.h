@@ -139,6 +139,15 @@ private:
     int m_movedQuadX;
     int m_movedQuadY;
     std::vector<Vec3> m_movedQuadVertices;
+
+    // SHIFT held (not a letter: holding one disables laptop touchpads while typing): drag moves a group of handles together (quick re-alignment of a known scenography
+    // when the projector is placed differently): the center handle moves all screens, a corner
+    // handle moves the neighbouring corners too
+    struct GroupedVertex { int quadIdx; int vertexIdx; Vec3 origin; };
+    std::vector<GroupedVertex> m_groupedVertices;
+    ofVec2f m_groupDragOrigin;
+    void grabHandleGroup(ofVec2f pressFbo);
+    void drawMappingSetupLabels();
     
     // default video
     ofShader m_defaultShader;
@@ -208,7 +217,6 @@ private:
     
     int m_previousSongPartIdx = 0;
     
-    bool m_moveAllScreensTogether = false;
     
     std::vector<std::string> m_mappingSetups {"mono", "multi"};
     uint8_t m_mappingSetupIdx = 0;
