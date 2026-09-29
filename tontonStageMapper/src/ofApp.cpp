@@ -33,11 +33,8 @@ void ofApp::setup(){
     m_quadSurfaces.push_back(QuadSurface());
     loadMappingNodes();
     
-    resetFboSources();
-    computeTexturePickers();
     m_fboMapping.allocate(1920, 1080, GL_RGBA);
-    m_extendedFboSource.at(0).allocate(1920, 1080, GL_RGBA);
-    m_extendedFboSource.at(1).allocate(1920, 1080, GL_RGBA);
+    reallocateFbos();
     
     m_isDefaultShaderLoaded = m_defaultShader.load("shaders/default_150.vert", "shaders/bad_tv.frag");
     m_isCrtShaderLoaded = m_crtShader.setupShaderFromSource(GL_VERTEX_SHADER, kCrtVertexShader)
@@ -95,8 +92,7 @@ void ofApp::update(){
         m_reloadMappingNodesFromFile = false;
         m_surfacesLock = true;
         loadMappingNodes();
-        resetFboSources();
-        computeTexturePickers();  // must recompute after surfaces/fbos are rebuilt
+        reallocateFbos();
         m_surfacesLock = false;
     }
     
@@ -417,16 +413,6 @@ void ofApp::drawExtendedScreen()
         m_fboSources[i].swap();
     }
 
-}
-
-void ofApp::resetFboSources()
-{
-    m_fboSources.clear();  // must clear first — emplace_back accumulates across reloads
-    for (uint32_t i = 0; i < m_quadSurfaces.size(); i++)
-    {
-        auto& ref = m_fboSources.emplace_back();
-        autoAllocateFbo(ref, m_quadSurfaces[i].getVertices());
-    }
 }
 
 //--------------------------------------------------------------
@@ -939,7 +925,7 @@ void ofApp::finishSongLoad()
     if (m_videoLoaded) m_videoClipSource.finishLoading();
     m_previousSongPartIdx = 0;
     m_songLoading = false;
-    if (isFullscreenMode()) resetFboSources();  // the clip size is known now: size the fullscreen fbo on it
+    reallocateFbos();  // the song and its clip size are known now
     ofLogNotice() << "song " << m_setlist[m_currentSongIndex] << " loaded in "
                   << ofGetElapsedTimeMillis() - m_songLoadStartMs << " ms (" << m_songLoadFrames << " frames)"
                   << (m_videoLoaded ? ", clip " + ofToString(m_videoClipSource.getWidth()) + "x" + ofToString(m_videoClipSource.getHeight()) : "");
@@ -1213,10 +1199,9 @@ void ofApp::keyPressed(int key){
             {
                 m_surfacesLock = true;
                 m_quadSurfaces.erase(m_quadSurfaces.begin() + m_quadMovedIdx);
-                resetFboSources();  // one fbo per surface; the mode may change with the surface count
+                reallocateFbos();  // one fbo per surface; the mode may change with the surface count
                 m_quadMovedIdx = -1;
                 m_surfacesLock = false;
-                computeTexturePickers();
             }
             break;
         case 'c':
@@ -1404,9 +1389,12 @@ void ofApp::mouseReleased(int x, int y, int button){
     m_quadMovedIdx = -1;
     m_quadMovedVertexIdx = -1;
     m_movedQuadVertices.clear();
-    m_surfacesLock = true;
-    computeTexturePickers();
-    m_surfacesLock = false;
+    if (m_setupMappingMode)
+    {
+        m_surfacesLock = true;
+        reallocateFbos();  // footprints may have changed
+        m_surfacesLock = false;
+    }
 }
 
 //--------------------------------------------------------------
@@ -1510,8 +1498,7 @@ void ofApp::addSurface()
     vertices[3].y = 100;
     quadSurface.setVertices(vertices);
     m_quadSurfaces.push_back(quadSurface);
-    resetFboSources();  // the mode may change with the surface count
-    computeTexturePickers();
+    reallocateFbos();  // the mode may change with the surface count
     
     m_surfacesLock = false;
 }
@@ -1543,33 +1530,82 @@ bool ofApp::isFullscreenMode() const
     return m_quadSurfaces.size() == 1;
 }
 
-void ofApp::autoAllocateFbo(PingPong<ofFbo>& pfbo, std::vector<Vec3> quadVertices)
+namespace
 {
-    unsigned int width = 400;
-    unsigned int height = 400;
-    if (isFullscreenMode())
+    // resolution caps (see "Résolutions cibles" in the working doc)
+    const float kTvScreenMaxSize = 400.0f;
+    const float kBigScreenMaxWidth = 1920.0f;
+    const float kBigScreenMaxHeight = 1080.0f;
+
+    ofRectangle quadFootprint(const std::vector<Vec3>& vertices)
     {
-        // the quad's footprint in the output, capped to 1920x1080 and to the clip size (never upscale)
-        float minX = quadVertices[0].x, maxX = minX, minY = quadVertices[0].y, maxY = minY;
-        for (auto& vertex : quadVertices)
-        {
-            minX = std::min(minX, vertex.x); maxX = std::max(maxX, vertex.x);
-            minY = std::min(minY, vertex.y); maxY = std::max(maxY, vertex.y);
-        }
-        width = std::min(1920.0f, maxX - minX);
-        height = std::min(1080.0f, maxY - minY);
-        if (m_videoLoaded && !m_songLoading && m_videoClipSource.getWidth() > 0)
-        {
-            width = std::min(width, (unsigned int)m_videoClipSource.getWidth());
-            height = std::min(height, (unsigned int)m_videoClipSource.getHeight());
-        }
-        width = std::max(width, 1u);
-        height = std::max(height, 1u);
+        ofRectangle rect(vertices[0].x, vertices[0].y, 0, 0);
+        for (auto& vertex : vertices) rect.growToInclude(vertex.x, vertex.y);
+        return rect;
     }
-    if (pfbo.at(0).isAllocated() && pfbo.at(0).getWidth() == width && pfbo.at(0).getHeight() == height) return;
-    if (isFullscreenMode()) ofLogNotice() << "fullscreen fbo: " << width << "x" << height;
-    pfbo.at(0).allocate(width, height, GL_RGBA);
-    pfbo.at(1).allocate(width, height, GL_RGBA);
+
+    void allocatePingPong(PingPong<ofFbo>& pfbo, int width, int height)
+    {
+        width = std::max(width, 1);
+        height = std::max(height, 1);
+        if (pfbo.at(0).isAllocated() && pfbo.at(0).getWidth() == width && pfbo.at(0).getHeight() == height) return;
+        pfbo.at(0).allocate(width, height, GL_RGBA);
+        pfbo.at(1).allocate(width, height, GL_RGBA);
+    }
+}
+
+// Sizes every source FBO from the mapping, the loaded song and the resolution caps; never during a song
+// (called at startup, on mapping changes and when a song finishes loading). Unchanged sizes are kept.
+void ofApp::reallocateFbos()
+{
+    // the big image (extended mode, fullscreen): area covered by the surfaces, capped, never above the clip size
+    ofRectangle covered = m_quadSurfaces.empty() ? ofRectangle(0, 0, 1, 1) : quadFootprint(m_quadSurfaces[0].getVertices());
+    for (auto& surface : m_quadSurfaces) covered.growToInclude(quadFootprint(surface.getVertices()));
+    float bigWidth = std::min(covered.width, kBigScreenMaxWidth);
+    float bigHeight = std::min(covered.height, kBigScreenMaxHeight);
+    if (m_videoLoaded && !m_songLoading && m_videoClipSource.getWidth() > 0)
+    {
+        bigWidth = std::min(bigWidth, (float)m_videoClipSource.getWidth());
+        bigHeight = std::min(bigHeight, (float)m_videoClipSource.getHeight());
+    }
+    allocatePingPong(m_extendedFboSource, bigWidth, bigHeight);
+
+    // a song with an extended part gets TV screens sharp enough for it: the mode changes during the song,
+    // the FBO sizes don't. The GUI toggle only counts when no song is loaded (it keeps the last part's state)
+    bool extendedSong = m_songEvents.empty() && m_extendSource;
+    for (auto& event : m_songEvents) extendedSong = extendedSong || event.extendDisplay;
+
+    m_fboSources.resize(m_quadSurfaces.size());
+    std::stringstream sizes;
+    for (size_t i = 0; i < m_quadSurfaces.size(); i++)
+    {
+        ofRectangle footprint = quadFootprint(m_quadSurfaces[i].getVertices());
+        float width, height;
+        if (isFullscreenMode())
+        {
+            width = bigWidth;
+            height = bigHeight;
+        }
+        else if (extendedSong)
+        {
+            // its share of the extended image
+            width = footprint.width * bigWidth / covered.width;
+            height = footprint.height * bigHeight / covered.height;
+        }
+        else
+        {
+            // a TV of the wall: its footprint, fitted in the TV screen cap, aspect kept
+            float scale = std::min(1.0f, std::min(kTvScreenMaxSize / footprint.width, kTvScreenMaxSize / footprint.height));
+            width = footprint.width * scale;
+            height = footprint.height * scale;
+        }
+        allocatePingPong(m_fboSources[i], width, height);
+        sizes << " " << (int)m_fboSources[i].at(0).getWidth() << "x" << (int)m_fboSources[i].at(0).getHeight();
+    }
+    computeTexturePickers();
+
+    ofLogNotice() << "fbo sizes: " << (isFullscreenMode() ? "fullscreen" : extendedSong ? "tv wall, extended song" : "tv wall")
+                  << ", big image " << (int)bigWidth << "x" << (int)bigHeight << ", screens" << sizes.str();
 }
 
 unsigned int ofApp::getCurrentSongPartIdx()

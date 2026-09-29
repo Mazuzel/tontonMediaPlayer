@@ -107,9 +107,8 @@ private:
     void stopVideoPlayback();
     void addSurface();
     bool isFullscreenMode() const;
-    void autoAllocateFbo(PingPong<ofFbo>& pfbo, std::vector<Vec3> quadVertices);
     void computeTexturePickers();
-    void resetFboSources();
+    void reallocateFbos();
     ofVec2f translateMouseCoordToMappingFbo(ofVec2f mouse);
     ofVec2f translateMappingFboCoordToScreen(ofVec2f fboCoord);
     std::map<int, std::string> getMidiInDevices();
