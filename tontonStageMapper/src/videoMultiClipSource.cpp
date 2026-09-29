@@ -34,7 +34,7 @@ void VideoMultiClipSource::loadVideos(std::string videoDirectory, std::vector<st
         
         ofDirectory dirTest(fullPath);
         std::unique_ptr<Clip> newClip;
-        if (!dirTest.exists())
+        if (!ofFile(fullPath).exists())  // a file or a directory (ofDirectory::exists() is only true for directories)
         {
             // an empty clip keeps the indices of the others; a video that doesn't exist would be
             // waited for until the load timeout
