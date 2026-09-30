@@ -286,6 +286,7 @@ void ofApp::update(){
             m_crtShader.setUniform1f("intensity", m_crtIntensity);
             m_crtShader.setUniform2f("resolution", source.getWidth(), source.getHeight());
             m_crtShader.setUniform1i("screenId", i);
+            m_crtShader.setUniform1f("wear", isFullscreenMode() ? 0.0f : 1.0f);
             m_crtShader.setUniformTexture("texture0", source.getTexture(), 1);
         }
         if (m_showTvFrame && !m_extendSource && !isFullscreenMode())

@@ -30,10 +30,16 @@ uniform vec2 resolution;
 uniform float time;
 uniform int screenId;     // de-synchronizes the small screens of the wall
 uniform float intensity;  // 0: untouched image, 1: strong CRT
+uniform float wear;       // 1: each TV of the wall alters the colors its own way, 0: neutral (fullscreen giant TV)
 
 out vec4 outputColor;
 
 const float kPi = 3.14159265;
+
+float hash(float n)
+{
+    return fract(sin(n * 12.9898 + 4.1414) * 43758.5453);
+}
 
 void main()
 {
@@ -57,6 +63,18 @@ void main()
     color.r = texture(texture0, texel + shift).r;
     color.g = texture(texture0, texel).g;
     color.b = texture(texture0, texel - shift).b;
+
+    // a worn tube, different on each TV: a light color cast, a bit washed out (less saturated, lifted
+    // blacks), so the same visual repeated on the wall looks like it plays on real, distinct sets
+    float id = float(screenId);
+    vec3 tint = 1.0 + 0.18 * (vec3(hash(id), hash(id + 17.0), hash(id + 31.0)) - 0.5);
+    tint /= dot(tint, vec3(0.299, 0.587, 0.114));  // same brightness
+    float washout = 0.08 + 0.12 * hash(id + 47.0);
+    float lift = 0.015 + 0.025 * hash(id + 59.0);
+    float luma = dot(color, vec3(0.299, 0.587, 0.114));
+    vec3 worn = mix(color, vec3(luma), washout) * tint;
+    worn = worn * (1.0 - lift) + lift;
+    color = mix(color, worn, wear * intensity);
 
     // scanlines: one line every 3 fbo pixels, at most 270 (no moire on small screens);
     // brightness compensated so the mean level is unchanged
