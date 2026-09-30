@@ -1,9 +1,10 @@
 #include "shadersSource.h"
 
-void ShadersSource::setup(std::vector<songEvent> songEvents)
+void ShadersSource::setup(std::vector<songEvent> songEvents, ShaderLibrary& library)
 {
     m_currentSongPartIndex = 0;
     m_shaders.clear();
+    m_builtins.clear();
     m_events.clear();
 
     for (auto event : songEvents) {
@@ -11,7 +12,12 @@ void ShadersSource::setup(std::vector<songEvent> songEvents)
         e.tick = event.tick;
         e.bpm = event.bpm;
         // e.textureInput = event.textureInput;
-        if (m_shaders.find(event.shader) != m_shaders.end()) {
+        if (ofShader* builtin = library.builtin(event.shader))
+        {
+            m_builtins[event.shader] = builtin;
+            e.shader = event.shader;
+        }
+        else if (m_shaders.find(event.shader) != m_shaders.end()) {
             // shader already loaded
             e.shader = event.shader;
         }
@@ -70,6 +76,8 @@ ofShader* ShadersSource::getCurrentShader(int ticks)
     if (m_events.empty()) return nullptr;
     const std::string& name = m_events[partIndexAt(ticks)].shader;
     if (name.empty()) return nullptr;
+    auto builtin = m_builtins.find(name);
+    if (builtin != m_builtins.end()) return builtin->second;
     auto itr = m_shaders.find(name);
     return itr != m_shaders.end() ? &itr->second : nullptr;
 }

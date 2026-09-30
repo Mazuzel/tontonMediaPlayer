@@ -155,18 +155,15 @@ private:
     void grabHandleGroup(ofVec2f pressFbo);
     void drawMappingSetupLabels();
     
-    // default video
-    ofShader m_defaultShader;
     ofShader m_crtShader;  // CRT look on every screen
 
     // song change transition, a last pass on the output image
     GlitchTransition m_transition;
 
-    // shaders of the song part layers (built-in backgrounds + data/shaders)
+    // shaders by name: built-ins (bad_tv, bg_*) + data/shaders
     ShaderLibrary m_shaderLibrary;
     ofFbo* m_shownOutput = &m_fboMapping;  // what the output and control windows display
     bool m_isCrtShaderLoaded = false;
-    bool m_isDefaultShaderLoaded;
     
     // setlist data and state
     std::vector<std::string> m_setlist;

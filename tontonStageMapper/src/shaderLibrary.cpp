@@ -19,6 +19,47 @@ void main()
 }
 )";
 
+    // static noise of a detuned CRT TV: the default image of a screen with nothing to show, and a shader
+    // usable by name. Each grain gets a new random value on every frame (24 per second), from an integer
+    // hash: the noise looks the same after hours (a float noise fed with the growing time loses precision
+    // and stretches into horizontal lines). Uniforms: resolution, time (s), screenId
+    const char* kBadTv = R"(
+#version 150
+uniform vec2 resolution;
+uniform float time;
+uniform int screenId;
+out vec4 outputColor;
+
+uint hash(uint x)
+{
+    x ^= x >> 16u;
+    x *= 0x7feb352du;
+    x ^= x >> 15u;
+    x *= 0x846ca68bu;
+    x ^= x >> 16u;
+    return x;
+}
+
+void main()
+{
+    // grains of the same size relative to the screen: 1 pixel on a TV of the wall (400 px),
+    // 3 pixels on the fullscreen surface (1080 px), not a finer, aliasing noise
+    float grain = max(1.0, floor(resolution.y / 360.0));
+    uvec2 pixel = uvec2(gl_FragCoord.xy / grain);
+    uint frame = uint(time * 24.0);
+    uint h = hash(pixel.x + hash(pixel.y + hash(frame + hash(uint(screenId)))));
+    float u = float(h) / 4294967295.0;
+
+    // tan of a uniform angle: half of the grains black, the others from dim to saturated sparks
+    float t = tan(3.14159265 * (u - 0.5));
+
+    // a color cast per screen
+    float screenVal = mod(float(screenId), 5.0) / 5.0;
+    vec3 tint = vec3(0.1 + 0.3 * (screenVal - 0.2), 0.3 + 0.4 * (screenVal - 1.0), 0.3 + 0.2 * screenVal);
+    outputColor = vec4(clamp(tint * t, 0.0, 1.0), 1.0);
+}
+)";
+
     // --- backgrounds: resolution, time (s), beat (song beats), screenId
 
     // rings flowing out of the center, one per beat, flashing on the beat; colors change every bar
@@ -264,17 +305,29 @@ ofShader* ShaderLibrary::compileBuiltin(const std::string& name, const char* fra
     return result;
 }
 
+ofShader* ShaderLibrary::builtin(const std::string& name)
+{
+    const char* source = name == "bad_tv" ? kBadTv
+        : name == "bg_pulse" ? kBgPulse
+        : name == "bg_strobe" ? kBgStrobe
+        : name == "bg_stripes" ? kBgStripes
+        : name == "bg_tv_glow" ? kBgTvGlow
+        : name == "bg_grime" ? kBgGrime
+        : nullptr;
+    if (source == nullptr || m_failed.count(name)) return nullptr;
+    auto itr = m_shaders.find(name);
+    if (itr != m_shaders.end()) return itr->second.get();
+    return compileBuiltin(name, source);
+}
+
 ofShader* ShaderLibrary::get(const std::string& name)
 {
     auto itr = m_shaders.find(name);
     if (itr != m_shaders.end()) return itr->second.get();
     if (name.empty() || m_failed.count(name)) return nullptr;
 
-    if (name == "bg_pulse") return compileBuiltin(name, kBgPulse);
-    if (name == "bg_strobe") return compileBuiltin(name, kBgStrobe);
-    if (name == "bg_stripes") return compileBuiltin(name, kBgStripes);
-    if (name == "bg_tv_glow") return compileBuiltin(name, kBgTvGlow);
-    if (name == "bg_grime") return compileBuiltin(name, kBgGrime);
+    if (ofShader* shader = builtin(name)) return shader;
+    if (m_failed.count(name)) return nullptr;  // a built-in that doesn't compile
 
     auto shader = std::make_unique<ofShader>();
     if (!shader->load("shaders/default_150.vert", "shaders/" + name + ".frag"))

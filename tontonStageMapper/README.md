@@ -24,8 +24,10 @@ behavior (`clip/clip.mp4`, `<clips>`, `<shader>`).
 ```
 
 - `type`: `shader`, `clips` (image sequences / videos of `clips/`, one per screen), `clip` (main clip)
-- `name` (shader): built-in `bg_pulse`, `bg_strobe`, `bg_stripes`, `bg_tv_glow`, `bg_grime`, or a
-  `data/shaders/<name>.frag`.
+- `name` (shader): built-in `bad_tv`, `bg_pulse`, `bg_strobe`, `bg_stripes`, `bg_tv_glow`, `bg_grime`, or a
+  `data/shaders/<name>.frag`. A built-in wins over a data file of the same name, in layers as in the
+  classic `<shader>` of a part. `bad_tv` (CRT static noise) is also what a screen shows when it has
+  nothing to show.
   Uniforms: `resolution`, `time` (song seconds), `beat` (song beats), `bpm`, `screenId`
 - `files` (clips): comma separated, spread over the screens; `reaffect`: beats between rotations.
   A rotation, or a clips layer that starts during the part, is marked by a short zap through the static noise

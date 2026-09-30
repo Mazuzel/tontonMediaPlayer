@@ -41,7 +41,7 @@ void ofApp::setup(){
     m_transition.setup(m_fboMapping.getWidth(), m_fboMapping.getHeight());
     reallocateFbos();
     
-    m_isDefaultShaderLoaded = m_defaultShader.load("shaders/default_150.vert", "shaders/bad_tv.frag");
+    m_shaderLibrary.builtin("bad_tv");  // compiled now: the default image, shown from the first frame
     m_isCrtShaderLoaded = m_crtShader.setupShaderFromSource(GL_VERTEX_SHADER, kCrtVertexShader)
         && m_crtShader.setupShaderFromSource(GL_FRAGMENT_SHADER, kCrtFragmentShader)
         && m_crtShader.bindDefaults()
@@ -449,14 +449,14 @@ void ofApp::drawLayers(const songEvent& part, ofFbo& fbo, int screenId)
 
 void ofApp::drawDefaultShader(ofFbo& fbo, int screenId)
 {
-    if (!m_isDefaultShaderLoaded) return;
-    m_defaultShader.begin();
-    m_defaultShader.setUniform1f("time", ofGetElapsedTimef());
-    m_defaultShader.setUniform1f("bpm", 60.0);
-    m_defaultShader.setUniform2f("resolution", fbo.getWidth(), fbo.getHeight());
-    m_defaultShader.setUniform1i("screenId", screenId);
+    ofShader* shader = m_shaderLibrary.builtin("bad_tv");
+    if (shader == nullptr) return;
+    shader->begin();
+    shader->setUniform1f("time", ofGetElapsedTimef());
+    shader->setUniform2f("resolution", fbo.getWidth(), fbo.getHeight());
+    shader->setUniform1i("screenId", screenId);
     ofDrawRectangle(0, 0, fbo.getWidth(), fbo.getHeight());
-    m_defaultShader.end();
+    shader->end();
 }
 
 void ofApp::computeTexturePickers()
@@ -1017,7 +1017,7 @@ void ofApp::beginSongLoad()
     });
 
     m_loadSteps.push_back([this]() {
-        m_shadersSource.setup(m_songEvents);
+        m_shadersSource.setup(m_songEvents, m_shaderLibrary);
         return LoadStep::Done;
     });
 
