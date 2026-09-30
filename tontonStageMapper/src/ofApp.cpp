@@ -81,7 +81,7 @@ void ofApp::setup(){
     m_gui.setDefaultWidth(SCENO_VIEW_X - 20);
     m_gui.setWidthElements(SCENO_VIEW_X - 20);
 
-    m_tvFrame.load("assets/TV_v3.png");
+    m_tvFrame.load("assets/TV_v5.png");
 }
 
 //--------------------------------------------------------------
@@ -252,9 +252,9 @@ void ofApp::update(){
         if (m_showTvFrame && !m_extendSource && !isFullscreenMode())
         {
             // image inset in the screen area of the TV frame picture
-            unsigned int drawingWidth = (unsigned int)(source.getWidth() * 0.79);
+            unsigned int drawingWidth = (unsigned int)(source.getWidth() * 0.96);
             unsigned int drawingHeight = (unsigned int)(source.getHeight() * 0.88);
-            unsigned int x = (unsigned int)(source.getWidth() * 0.04);
+            unsigned int x = (unsigned int)(source.getWidth() * 0.02);
             unsigned int y = (unsigned int)(source.getHeight() * 0.07);
             source.draw(x, y, drawingWidth, drawingHeight);
         }
@@ -282,7 +282,10 @@ void ofApp::drawInScreen(int screenId, ofFbo& fbo, int currentSongPartIdx, int c
     
     if (m_isPlaying && !m_songLoading && !m_songEvents.empty() && !m_songEvents[currentSongPartIdx].layers.empty())
     {
-        drawLayers(m_songEvents[currentSongPartIdx], fbo, screenId);
+        // part length in beats, to know the rotations of its clips (-1: last part, no end)
+        float partLength = currentSongPartIdx + 1 < m_songEvents.size()
+            ? m_songEvents[currentSongPartIdx + 1].tick - m_songEvents[currentSongPartIdx].tick : -1.0f;
+        drawLayers(m_songEvents[currentSongPartIdx], partLength, fbo, screenId);
     }
     else if (m_isPlaying && !m_songLoading)
     {
@@ -344,9 +347,9 @@ float ofApp::getCurrentBeat()
     return (m_tickCounter.getTickCount() + latencyTicks) / (float)m_ticksPerBeat;
 }
 
-void ofApp::drawLayers(const songEvent& part, ofFbo& fbo, int screenId)
+void ofApp::drawLayers(const songEvent& part, float partLength, ofFbo& fbo, int screenId)
 {
-    const float kClipZapSeconds = 0.15f;  // about 4 frames at 24 fps
+    const float kZapSeconds = 0.15f;  // about 4 frames at 24 fps
     float width = fbo.getWidth();
     float height = fbo.getHeight();
     float beat = getCurrentBeat();
@@ -354,8 +357,26 @@ void ofApp::drawLayers(const songEvent& part, ofFbo& fbo, int screenId)
 
     float beatInPart = beat - part.tick;
     bool drawnAny = false;
+
+    // a short zap through the static noise, like a channel change, just before a layer starts during the part
+    // (it replaces another one, as in Legume "Verse BD") or its clips swap screens: the new image comes on the beat
+    float zapBeats = kZapSeconds * part.bpm / 60.0f;
+    bool zapping = false;
     for (auto& layer : part.layers)
     {
+        if (!layerShownOnScreen(layer, screenId)) continue;
+        float end = layer.endBeat >= 0 ? layer.endBeat : partLength;
+        if (layer.startBeat > 0 && beatInPart >= layer.startBeat - zapBeats && beatInPart < layer.startBeat) zapping = true;
+        if (layer.type == LayerType::Clips && layer.clipIndices.size() > 1 && layer.reaffectEvery > 0 && beatInPart >= layer.startBeat)
+        {
+            float nextRotation = (floor(beat / layer.reaffectEvery) + 1.0f) * layer.reaffectEvery - part.tick;
+            if (nextRotation - beatInPart < zapBeats && (end < 0 || nextRotation < end)) zapping = true;
+        }
+    }
+
+    for (auto& layer : part.layers)
+    {
+        if (zapping) break;
         if (beatInPart < layer.startBeat || (layer.endBeat >= 0 && beatInPart >= layer.endBeat)) continue;
         if (!layerShownOnScreen(layer, screenId)) continue;
         ofEnableBlendMode(layer.blend);
@@ -387,19 +408,6 @@ void ofApp::drawLayers(const songEvent& part, ofFbo& fbo, int screenId)
             int count = layer.clipIndices.size();
             clipIndex = layer.clipIndices[((screenId + rotation) % count + count) % count];
             content = m_videoMultiClipSource.clipSize(clipIndex);
-
-            // a short zap through the static noise, like a channel change, when the clips just swapped
-            // screens, or when the layer starts during the part (it replaces another one, as in Legume "Verse BD")
-            float zapBeats = kClipZapSeconds * part.bpm / 60.0f;
-            float rotationStart = rotation * layer.reaffectEvery;
-            bool swapped = count > 1 && rotation > 0 && beat - rotationStart < zapBeats && rotationStart - part.tick > layer.startBeat;
-            bool started = layer.startBeat > 0 && beatInPart - layer.startBeat < zapBeats;
-            if (swapped || started)
-            {
-                drawDefaultShader(fbo, screenId);
-                drawnAny = true;
-                continue;
-            }
         }
         else
         {
@@ -443,8 +451,8 @@ void ofApp::drawLayers(const songEvent& part, ofFbo& fbo, int screenId)
     }
     ofEnableBlendMode(OF_BLENDMODE_ALPHA);
 
-    // no layer on this screen at this moment: static noise rather than a black screen
-    if (!drawnAny) drawDefaultShader(fbo, screenId);
+    // zapping, or no layer on this screen at this moment: static noise rather than a black screen
+    if (zapping || !drawnAny) drawDefaultShader(fbo, screenId);
 }
 
 void ofApp::drawDefaultShader(ofFbo& fbo, int screenId)

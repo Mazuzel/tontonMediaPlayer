@@ -30,7 +30,8 @@ behavior (`clip/clip.mp4`, `<clips>`, `<shader>`).
   nothing to show.
   Uniforms: `resolution`, `time` (song seconds), `beat` (song beats), `bpm`, `screenId`
 - `files` (clips): comma separated, spread over the screens; `reaffect`: beats between rotations.
-  A rotation, or a clips layer that starts during the part, is marked by a short zap through the static noise
+  A rotation, or a layer (of any type) that starts during the part, is announced by a short zap through the
+  static noise, just before: the new image comes on the beat
 - `fps` (image sequences), `fit`: `cover` (default, fills the screen) or `contain` (whole image,
   for cut-out objects), `size`: relative size
 - `blend`: `normal` (default), `add`, `multiply`, `screen`

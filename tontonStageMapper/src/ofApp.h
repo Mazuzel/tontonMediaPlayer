@@ -93,7 +93,7 @@ private:
     void drawInScreen(int screenId, ofFbo& fbo, int currentSongPartIdx, int currentTick);
     void drawExtendedScreen();
     void drawDefaultShader(ofFbo& fbo, int screenId);  // bad tv noise
-    void drawLayers(const songEvent& part, ofFbo& fbo, int screenId);
+    void drawLayers(const songEvent& part, float partLength, ofFbo& fbo, int screenId);
     float getCurrentBeat();
     void drawMappingSetup();
     void saveMappingNodes();
