@@ -27,7 +27,8 @@ behavior (`clip/clip.mp4`, `<clips>`, `<shader>`).
 - `name` (shader): built-in `bg_pulse`, `bg_strobe`, `bg_stripes`, `bg_tv_glow`, `bg_grime`, or a
   `data/shaders/<name>.frag`.
   Uniforms: `resolution`, `time` (song seconds), `beat` (song beats), `bpm`, `screenId`
-- `files` (clips): comma separated, spread over the screens; `reaffect`: beats between rotations
+- `files` (clips): comma separated, spread over the screens; `reaffect`: beats between rotations.
+  A rotation, or a clips layer that starts during the part, is marked by a short zap through the static noise
 - `fps` (image sequences), `fit`: `cover` (default, fills the screen) or `contain` (whole image,
   for cut-out objects), `size`: relative size
 - `blend`: `normal` (default), `add`, `multiply`, `screen`

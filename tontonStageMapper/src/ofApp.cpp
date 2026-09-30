@@ -346,6 +346,7 @@ float ofApp::getCurrentBeat()
 
 void ofApp::drawLayers(const songEvent& part, ofFbo& fbo, int screenId)
 {
+    const float kClipZapSeconds = 0.15f;  // about 4 frames at 24 fps
     float width = fbo.getWidth();
     float height = fbo.getHeight();
     float beat = getCurrentBeat();
@@ -386,6 +387,19 @@ void ofApp::drawLayers(const songEvent& part, ofFbo& fbo, int screenId)
             int count = layer.clipIndices.size();
             clipIndex = layer.clipIndices[((screenId + rotation) % count + count) % count];
             content = m_videoMultiClipSource.clipSize(clipIndex);
+
+            // a short zap through the static noise, like a channel change, when the clips just swapped
+            // screens, or when the layer starts during the part (it replaces another one, as in Legume "Verse BD")
+            float zapBeats = kClipZapSeconds * part.bpm / 60.0f;
+            float rotationStart = rotation * layer.reaffectEvery;
+            bool swapped = count > 1 && rotation > 0 && beat - rotationStart < zapBeats && rotationStart - part.tick > layer.startBeat;
+            bool started = layer.startBeat > 0 && beatInPart - layer.startBeat < zapBeats;
+            if (swapped || started)
+            {
+                drawDefaultShader(fbo, screenId);
+                drawnAny = true;
+                continue;
+            }
         }
         else
         {
