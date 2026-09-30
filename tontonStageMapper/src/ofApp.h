@@ -220,6 +220,8 @@ private:
     bool m_surfacesLock = false;
     
     ofImage m_tvFrame;
+    ofImage m_tvFrameMask;  // opaque inside the TV silhouette (see silhouetteMask)
+    static ofImage silhouetteMask(const ofPixels& frame);
     
     bool m_subdividedQuads;  // keep this information in memory to avoid overwritting quad config file
     

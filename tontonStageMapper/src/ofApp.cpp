@@ -82,6 +82,45 @@ void ofApp::setup(){
     m_gui.setWidthElements(SCENO_VIEW_X - 20);
 
     m_tvFrame.load("assets/TV_v5.png");
+    m_tvFrameMask = silhouetteMask(m_tvFrame.getPixels());
+}
+
+//--------------------------------------------------------------
+ofImage ofApp::silhouetteMask(const ofPixels& frame)
+{
+    // opaque inside the silhouette of the TV frame picture, transparent around it: the transparent pixels
+    // connected to the picture borders (a flood fill, done once). The screen area, transparent too but
+    // enclosed by the frame, stays inside.
+    ofImage mask;
+    if (!frame.isAllocated() || frame.getNumChannels() != 4) return mask;
+    int w = frame.getWidth();
+    int h = frame.getHeight();
+    ofPixels pixels;
+    pixels.allocate(w, h, OF_PIXELS_RGBA);
+    pixels.setColor(ofColor(255, 255));
+    std::vector<bool> outside(w * h, false);
+    std::vector<int> stack;
+    auto push = [&](int x, int y) {
+        int i = y * w + x;
+        if (outside[i] || frame.getData()[i * 4 + 3] >= 250) return;  // the soft edge of the frame too
+        outside[i] = true;
+        stack.push_back(i);
+    };
+    for (int x = 0; x < w; x++) { push(x, 0); push(x, h - 1); }
+    for (int y = 0; y < h; y++) { push(0, y); push(w - 1, y); }
+    while (!stack.empty())
+    {
+        int i = stack.back();
+        stack.pop_back();
+        pixels.getData()[i * 4 + 3] = 0;
+        int x = i % w, y = i / w;
+        if (x > 0) push(x - 1, y);
+        if (x < w - 1) push(x + 1, y);
+        if (y > 0) push(x, y - 1);
+        if (y < h - 1) push(x, y + 1);
+    }
+    mask.setFromPixels(pixels);
+    return mask;
 }
 
 //--------------------------------------------------------------
@@ -263,6 +302,14 @@ void ofApp::update(){
             source.draw(0, 0, source.getWidth(), source.getHeight());
         }
         if (m_isCrtShaderLoaded) m_crtShader.end();
+        if (m_showTvFrame && !m_extendSource && !isFullscreenMode() && m_tvFrameMask.isAllocated())
+        {
+            // transparent around the TV silhouette: nothing overflows onto the neighbor TVs (colors kept,
+            // alpha multiplied by the mask's)
+            glBlendFuncSeparate(GL_ZERO, GL_ONE, GL_ZERO, GL_SRC_ALPHA);
+            m_tvFrameMask.draw(0, 0, target.getWidth(), target.getHeight());
+            ofEnableBlendMode(OF_BLENDMODE_ALPHA);
+        }
         target.end();
         m_fboSources[i].swap();
     }
