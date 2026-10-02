@@ -6,6 +6,28 @@ namespace
     {
         return glm::fract(sin(x * 12.9898f) * 43758.5453f);
     }
+
+    void expandClipGroup(const std::string& name, const ClipGroups& groups, std::set<std::string>& expanding, std::vector<std::string>& files)
+    {
+        auto group = groups.find(name);
+        // a group listing itself (name="86" files="86") means the clip of the same name
+        if (group == groups.end() || expanding.count(name))
+        {
+            files.push_back(name);
+            return;
+        }
+        expanding.insert(name);
+        for (auto& item : group->second) expandClipGroup(item, groups, expanding, files);
+        expanding.erase(name);
+    }
+}
+
+std::vector<std::string> expandClipGroups(const std::string& files, const ClipGroups& groups)
+{
+    std::vector<std::string> expanded;
+    std::set<std::string> expanding;
+    for (auto& name : ofSplitString(files, ",", true, true)) expandClipGroup(name, groups, expanding, expanded);
+    return expanded;
 }
 
 LayerTransform layerMotion(LayerMotion motion, float amount, float beat, int screenId)

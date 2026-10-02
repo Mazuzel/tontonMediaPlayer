@@ -30,6 +30,7 @@ behavior (`clip/clip.mp4`, `<clips>`, `<shader>`).
   nothing to show.
   Uniforms: `resolution`, `time` (song seconds), `beat` (song beats), `bpm`, `screenId`
 - `files` (clips): comma separated, spread over the screens; `reaffect`: beats between rotations.
+  Clips and groups can be mixed: a group is replaced by its clips, in order (see below).
   A rotation, or a layer (of any type) that starts during the part, is announced by a short zap through the
   static noise, just before: the new image comes on the beat. `zap`: its duration in seconds (default
   0.15, `0`: straight cut)
@@ -43,6 +44,19 @@ behavior (`clip/clip.mp4`, `<clips>`, `<shader>`).
 - `motion` (on the beat): `bounce`, `pulse`, `wobble`, `shake`, `drift`; `amount`: amplitude
 - `outline` (transparent images): `punk` (colored border changing on each beat), `collage` (white
   border and drop shadow)
+
+Named lists of clips, declared once for the song (directly in `<structure>`), save repeating them in
+`files`. A group can list other groups:
+
+```xml
+<groups>
+    <group name="bros" files="refrain_musk,refrain_bezos,refrain_trump"/>
+    <group name="tv" files="refrain_hanouna,refrain_praud"/>
+    <group name="all" files="bros,tv"/>
+</groups>
+...
+<layer type="clips" files="all,beer" reaffect="1/8"/>
+```
 
 ## Media
 

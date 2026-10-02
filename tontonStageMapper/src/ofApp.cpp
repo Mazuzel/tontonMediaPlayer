@@ -1196,6 +1196,17 @@ bool ofApp::loadSongStructure()
             settings.popTag();
         }
 
+        ClipGroups clipGroups;
+        if (settings.tagExists("groups"))
+        {
+            settings.pushTag("groups");
+            for (int i = 0; i < settings.getNumTags("group"); i++)
+            {
+                clipGroups[settings.getAttribute("group", "name", "", i)] = ofSplitString(settings.getAttribute("group", "files", "", i), ",", true, true);
+            }
+            settings.popTag();
+        }
+
         settings.pushTag("songparts");
         int numberOfParts = settings.getNumTags("songpart");
         m_videoClipFiles.clear();
@@ -1272,7 +1283,7 @@ bool ofApp::loadSongStructure()
                     LayerInfo layer;
                     layer.type = parseLayerType(settings.getAttribute("layer", "type", "shader", j));
                     layer.shader = settings.getAttribute("layer", "name", "", j);
-                    for (auto& file : ofSplitString(settings.getAttribute("layer", "files", "", j), ",", true, true))
+                    for (auto& file : expandClipGroups(settings.getAttribute("layer", "files", "", j), clipGroups))
                     {
                         if (std::count(m_videoClipFiles.begin(), m_videoClipFiles.end(), file) == 0) m_videoClipFiles.push_back(file);
                         layer.clipIndices.push_back(getFirstOccurenceIndex(m_videoClipFiles, file));

@@ -52,6 +52,10 @@ LayerTransform layerMotion(LayerMotion motion, float amount, float beat, int scr
 // a beat position or duration: "12", "12.5", "3/8" or "12+3/8"
 float parseBeats(const std::string& text, float defaultValue);
 
+// named lists of clips, from the <groups> of a song: usable in files="...", and in other groups
+using ClipGroups = std::map<std::string, std::vector<std::string>>;
+std::vector<std::string> expandClipGroups(const std::string& files, const ClipGroups& groups);
+
 void parseLayerScreens(const std::string& text, LayerInfo& layer);
 bool layerShownOnScreen(const LayerInfo& layer, int screenId);
 
