@@ -397,7 +397,6 @@ float ofApp::getCurrentBeat()
 
 void ofApp::drawLayers(const songEvent& part, float partLength, ofFbo& fbo, int screenId)
 {
-    const float kZapSeconds = 0.15f;  // about 4 frames at 24 fps
     float width = fbo.getWidth();
     float height = fbo.getHeight();
     float beat = getCurrentBeat();
@@ -408,11 +407,11 @@ void ofApp::drawLayers(const songEvent& part, float partLength, ofFbo& fbo, int 
 
     // a short zap through the static noise, like a channel change, just before a layer starts during the part
     // (it replaces another one, as in Legume "Verse BD") or its clips swap screens: the new image comes on the beat
-    float zapBeats = kZapSeconds * part.bpm / 60.0f;
     bool zapping = false;
     for (auto& layer : part.layers)
     {
-        if (!layerShownOnScreen(layer, screenId)) continue;
+        if (layer.zapSeconds <= 0 || !layerShownOnScreen(layer, screenId)) continue;
+        float zapBeats = layer.zapSeconds * part.bpm / 60.0f;
         float end = layer.endBeat >= 0 ? layer.endBeat : partLength;
         if (layer.startBeat > 0 && beatInPart >= layer.startBeat - zapBeats && beatInPart < layer.startBeat) zapping = true;
         if (layer.type == LayerType::Clips && layer.clipIndices.size() > 1 && layer.reaffectEvery > 0 && beatInPart >= layer.startBeat)
@@ -1279,7 +1278,7 @@ bool ofApp::loadSongStructure()
                         layer.clipIndices.push_back(getFirstOccurenceIndex(m_videoClipFiles, file));
                     }
                     layer.fps = settings.getAttribute("layer", "fps", 6, j);
-                    layer.reaffectEvery = settings.getAttribute("layer", "reaffect", 0.0, j);
+                    layer.reaffectEvery = parseBeats(settings.getAttribute("layer", "reaffect", "", j), 0.0f);
                     layer.size = settings.getAttribute("layer", "size", 1.0, j);
                     layer.cover = settings.getAttribute("layer", "fit", "cover", j) != "contain";
                     layer.blend = parseLayerBlend(settings.getAttribute("layer", "blend", "", j));
@@ -1287,8 +1286,9 @@ bool ofApp::loadSongStructure()
                     layer.amount = settings.getAttribute("layer", "amount", 1.0, j);
                     layer.outline = parseLayerOutline(settings.getAttribute("layer", "outline", "", j));
                     parseLayerScreens(settings.getAttribute("layer", "screens", "", j), layer);
-                    layer.startBeat = settings.getAttribute("layer", "start", 0.0, j);
-                    layer.endBeat = settings.getAttribute("layer", "end", -1.0, j);
+                    layer.startBeat = parseBeats(settings.getAttribute("layer", "start", "", j), 0.0f);
+                    layer.endBeat = parseBeats(settings.getAttribute("layer", "end", "", j), -1.0f);
+                    layer.zapSeconds = std::max(0.0, settings.getAttribute("layer", "zap", 0.15, j));
                     e.layers.push_back(layer);
                 }
                 settings.popTag();

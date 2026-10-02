@@ -36,6 +36,7 @@ struct LayerInfo
     float startBeat = 0.0f;         // shown from / until these beats, counted from the start of the part
     float endBeat = -1.0f;          // (-1: until the end of the part)
     LayerOutline outline = LayerOutline::None;
+    float zapSeconds = 0.15f;       // static noise before the layer starts or its clips rotate (0: straight cut)
 };
 
 // placement of a moving layer, computed from the beat position: a replay or a jump gives the same motion
@@ -47,6 +48,9 @@ struct LayerTransform
 };
 
 LayerTransform layerMotion(LayerMotion motion, float amount, float beat, int screenId);
+
+// a beat position or duration: "12", "12.5", "3/8" or "12+3/8"
+float parseBeats(const std::string& text, float defaultValue);
 
 void parseLayerScreens(const std::string& text, LayerInfo& layer);
 bool layerShownOnScreen(const LayerInfo& layer, int screenId);

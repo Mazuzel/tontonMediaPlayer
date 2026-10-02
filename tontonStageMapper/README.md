@@ -31,12 +31,15 @@ behavior (`clip/clip.mp4`, `<clips>`, `<shader>`).
   Uniforms: `resolution`, `time` (song seconds), `beat` (song beats), `bpm`, `screenId`
 - `files` (clips): comma separated, spread over the screens; `reaffect`: beats between rotations.
   A rotation, or a layer (of any type) that starts during the part, is announced by a short zap through the
-  static noise, just before: the new image comes on the beat
+  static noise, just before: the new image comes on the beat. `zap`: its duration in seconds (default
+  0.15, `0`: straight cut)
 - `fps` (image sequences), `fit`: `cover` (default, fills the screen) or `contain` (whole image,
   for cut-out objects), `size`: relative size
 - `blend`: `normal` (default), `add`, `multiply`, `screen`
 - `screens`: `even`, `odd` or a list like `0,2,4` (default: all screens)
 - `start`, `end`: beats from the start of the part during which the layer is shown
+- beats (`start`, `end`, `reaffect`) can be fractions: `12.5`, `1/8`, `12+3/8` (the clock has 24 ticks per
+  beat: up to 180 BPM, steps of 1/8 are all shown by the 24 fps render)
 - `motion` (on the beat): `bounce`, `pulse`, `wobble`, `shake`, `drift`; `amount`: amplitude
 - `outline` (transparent images): `punk` (colored border changing on each beat), `collage` (white
   border and drop shadow)

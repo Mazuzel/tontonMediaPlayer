@@ -2,7 +2,7 @@
 
 namespace
 {
-    float hash(float x)
+    float float_hash(float x)
     {
         return glm::fract(sin(x * 12.9898f) * 43758.5453f);
     }
@@ -27,8 +27,8 @@ LayerTransform layerMotion(LayerMotion motion, float amount, float beat, int scr
         {
             float strength = amount * exp(-10.0f * phase);
             float seed = floor(beat) * 7.0f + screenId * 13.0f;
-            t.offset = glm::vec2(hash(seed) - 0.5f, hash(seed + 1.0f) - 0.5f) * 0.12f * strength;
-            t.rotationDeg = (hash(seed + 2.0f) - 0.5f) * 12.0f * strength;
+            t.offset = glm::vec2(float_hash(seed) - 0.5f, float_hash(seed + 1.0f) - 0.5f) * 0.12f * strength;
+            t.rotationDeg = (float_hash(seed + 2.0f) - 0.5f) * 12.0f * strength;
             break;
         }
         case LayerMotion::Drift:  // slow wandering
@@ -39,6 +39,24 @@ LayerTransform layerMotion(LayerMotion motion, float amount, float beat, int scr
             break;
     }
     return t;
+}
+
+float parseBeats(const std::string& text, float defaultValue)
+{
+    if (ofTrim(text).empty()) return defaultValue;
+    float beats = 0.0f;
+    for (auto& term : ofSplitString(text, "+", true, true))
+    {
+        auto fraction = ofSplitString(term, "/", true, true);
+        if (fraction.size() == 2 && ofToFloat(fraction[1]) != 0.0f) beats += ofToFloat(fraction[0]) / ofToFloat(fraction[1]);
+        else if (fraction.size() == 1) beats += ofToFloat(fraction[0]);
+        else
+        {
+            ofLogWarning("layers") << "invalid beats: " << text;
+            return defaultValue;
+        }
+    }
+    return beats;
 }
 
 void parseLayerScreens(const std::string& text, LayerInfo& layer)
