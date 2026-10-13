@@ -3,8 +3,30 @@
 #include "mediaBudget.h"
 #include "VideoAudio.h"
 
+#ifdef TARGET_OSX
+#include "ofAVFoundationPlayer.h"
+#include <objc/message.h>
+#include <CoreMedia/CMTime.h>
+#endif
+
 namespace
 {
+#ifdef TARGET_OSX
+	// OF's setPosition() seeks with an infinite tolerance on macOS: AVFoundation lands on the nearest
+	// keyframe (up to a GOP away), the sync check then sees a big offset and seeks back there forever
+	bool seekAccurate(ofVideoPlayer& player, double seconds)
+	{
+		auto avPlayer = std::dynamic_pointer_cast<ofAVFoundationPlayer>(player.getPlayer());
+		if (!avPlayer) return false;
+		void* objcPlayer = avPlayer->getAVFoundationVideoPlayer();
+		if (objcPlayer == nullptr) return false;
+		using SeekFn = void (*)(void*, SEL, CMTime, CMTime);
+		reinterpret_cast<SeekFn>(objc_msgSend)(objcPlayer, sel_registerName("seekToTime:withTolerance:"),
+			CMTimeMakeWithSeconds(seconds, 1000000000), kCMTimeZero);
+		return true;
+	}
+#endif
+
 	// after a start or a seek, GStreamer needs time to reach PLAYING: querying the position earlier
 	// reads garbage
 	const float kSeekSettleMs = 1000.0f;
@@ -71,7 +93,13 @@ void VideoClipSource::update(bool resync, float currentSongTimeMs, float& measur
 }
 
 void VideoClipSource::seekTo(float songTimeMs, float duration) {
-	m_videoPlayer.setPosition(ofClamp((songTimeMs + m_seekLeadMs) / (1000.0 * duration), 0.0f, 1.0f));
+	float pct = ofClamp((songTimeMs + m_seekLeadMs) / (1000.0 * duration), 0.0f, 1.0f);
+#ifdef TARGET_OSX
+	if (!seekAccurate(m_videoPlayer, pct * duration))
+#endif
+	{
+		m_videoPlayer.setPosition(pct);
+	}
 	m_seekPending = true;
 	m_nextSyncCheckMs = songTimeMs + kSeekSettleMs;
 }
