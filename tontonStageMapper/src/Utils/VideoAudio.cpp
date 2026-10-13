@@ -19,5 +19,8 @@ void disableAudio(ofVideoPlayer& player)
     guint flags = 0;
     g_object_get(G_OBJECT(pipeline), "flags", &flags, nullptr);
     g_object_set(G_OBJECT(pipeline), "flags", flags & ~kPlayFlagAudio, nullptr);
+#else
+    // other backends (AVFoundation) keep the volume set before the end of loading and apply it when ready
+    player.setVolume(0);
 #endif
 }
