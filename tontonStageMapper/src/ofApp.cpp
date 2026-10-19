@@ -141,7 +141,7 @@ void ofApp::update(){
     }
     
     unsigned int currentSongPartIdx = getCurrentSongPartIdx();
-    if (!m_songLoading && currentSongPartIdx != m_previousSongPartIdx && currentSongPartIdx < m_songEvents.size()) {
+    if (!m_songLoading && m_songStart == SongStart::Started && currentSongPartIdx != m_previousSongPartIdx && currentSongPartIdx < m_songEvents.size()) {
         // update extend source parameter
         m_extendSource = m_songEvents[currentSongPartIdx].extendDisplay;
         m_previousSongPartIdx = currentSongPartIdx;
@@ -157,6 +157,7 @@ void ofApp::update(){
         m_currentSongIndex = m_loadNewSongIdx;
         ofLog() << "loading new song: " << m_setlist[m_loadNewSongIdx];
         m_loadNewSongIdx = -1;
+        m_songStart = SongStart::WaitingCue;
         m_profiler.beginCpu("loadSong");
         beginSongLoad();
         m_profiler.endCpu("loadSong");
@@ -181,7 +182,7 @@ void ofApp::update(){
         {
             ofLog() << "Applying new tick value: " << cmd.value;
             m_tickCounter.forceTickValue(cmd.value * m_ticksPerBeat);
-            if (m_isPlaying && !m_songLoading && m_videoLoaded)
+            if (isSongRunning() && m_videoLoaded)
             {
                 m_videoClipSource.playVideo(getCurrentSongTimeMs() / 1000.0);
             }
@@ -192,7 +193,8 @@ void ofApp::update(){
             // start
             ofLog() << "Starting playback";
             m_isPlaying = true;  // first: the song time given to the videos then includes the latency compensation
-            if (!m_songLoading) startVideoPlayback();  // else started when the load completes
+            if (m_songStart != SongStart::Started) cueSongStart();  // started on the next clock tick
+            else if (!m_songLoading) startVideoPlayback();  // else started when the load completes
             cmd.consumed = true;
         }
         else if (cmd.type == MidiCommandType::STOP)
@@ -207,6 +209,7 @@ void ofApp::update(){
             //    m_tickCounter.restart();
             //}
             m_isPlaying = false;
+            if (m_songStart == SongStart::WaitingTick) m_songStart = SongStart::WaitingCue;
             cmd.consumed = true;
         }
         else if (cmd.type == MidiCommandType::JUMP_TO_PART)
@@ -220,7 +223,7 @@ void ofApp::update(){
                 // m_extendSource = m_songEvents[partIdx].extendDisplay;
                 ofLog() << "[song_part_pc] Jumping to part " << partIdx
                         << " (tick " << m_songEvents[partIdx].tick << ")";
-                if (m_isPlaying && !m_songLoading && m_videoLoaded)
+                if (isSongRunning() && m_videoLoaded)
                 {
                     m_videoClipSource.playVideo(getCurrentSongTimeMs() / 1000.0);
                     //m_videoMultiClipSource.playVideos();
@@ -234,15 +237,22 @@ void ofApp::update(){
             cmd.consumed = true;
         }
     }
+
+    if (m_songStart == SongStart::WaitingTick && m_tickCounter.getTickCount() != m_songStartCueTicks)
+    {
+        ofLog() << "first clock tick of the new song: starting it";
+        m_songStart = SongStart::Started;
+        if (isSongRunning()) startVideoPlayback();  // else started when the load completes
+    }
     
     // video decoding runs in GStreamer threads; this mostly measures frame uploads to textures
     m_profiler.beginCpu("video");
-    if (m_isPlaying && !m_songLoading && (m_videoClipFiles.size() > 0))
+    if (isSongRunning() && (m_videoClipFiles.size() > 0))
     {
         m_videoMultiClipSource.update();
     }
     
-    if (m_videoLoaded && m_isPlaying && !m_songLoading)
+    if (m_videoLoaded && isSongRunning())
     {
         m_videoClipSource.update(true, getCurrentSongTimeMs(), m_measuredVideoDelayMs);
     }
@@ -328,14 +338,14 @@ void ofApp::drawInScreen(int screenId, ofFbo& fbo, int currentSongPartIdx, int c
         ofBackground(50);
     }
     
-    if (m_isPlaying && !m_songLoading && !m_songEvents.empty() && !m_songEvents[currentSongPartIdx].layers.empty())
+    if (isSongRunning() && !m_songEvents.empty() && !m_songEvents[currentSongPartIdx].layers.empty())
     {
         // part length in beats, to know the rotations of its clips (-1: last part, no end)
         float partLength = currentSongPartIdx + 1 < m_songEvents.size()
             ? m_songEvents[currentSongPartIdx + 1].tick - m_songEvents[currentSongPartIdx].tick : -1.0f;
         drawLayers(m_songEvents[currentSongPartIdx], partLength, fbo, screenId);
     }
-    else if (m_isPlaying && !m_songLoading)
+    else if (isSongRunning())
     {
         bool drawn = false;
         if (m_videoLoaded)
@@ -1161,8 +1171,8 @@ void ofApp::finishSongLoad()
                   << ofGetElapsedTimeMillis() - m_songLoadStartMs << " ms (" << m_songLoadFrames << " frames)"
                   << (m_videoLoaded ? ", clip " + ofToString(m_videoClipSource.getWidth()) + "x" + ofToString(m_videoClipSource.getHeight()) : "");
 
-    // hot start: MIDI Start already received during the load
-    if (m_isPlaying) startVideoPlayback();
+    // hot start: the new song's first tick already received during the load
+    if (isSongRunning()) startVideoPlayback();
 }
 
 bool ofApp::loadSongStructure()
@@ -1726,6 +1736,19 @@ double ofApp::getCurrentSongTimeMs()
     return msTime;
 }
 
+
+//--------------------------------------------------------------
+bool ofApp::isSongRunning() const
+{
+    return m_isPlaying && !m_songLoading && m_songStart == SongStart::Started;
+}
+
+//--------------------------------------------------------------
+void ofApp::cueSongStart()
+{
+    m_songStart = SongStart::WaitingTick;
+    m_songStartCueTicks = m_tickCounter.getTickCount();
+}
 
 //--------------------------------------------------------------
 void ofApp::startVideoPlayback()

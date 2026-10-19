@@ -109,6 +109,8 @@ private:
     bool loadSongStructure();
     double getCurrentSongTimeMs();
     unsigned int getCurrentSongPartIdx();
+    bool isSongRunning() const;
+    void cueSongStart();
     void startVideoPlayback();
     void stopVideoPlayback();
     void addSurface();
@@ -184,6 +186,12 @@ private:
     
     // play status
     bool m_isPlaying = false;
+
+    // a new song shows the default shader until its first clock tick after MIDI Start: its song and part PCs
+    // arrive ahead, while the previous song still plays
+    enum class SongStart { Started, WaitingCue, WaitingTick };
+    SongStart m_songStart = SongStart::Started;
+    unsigned int m_songStartCueTicks = 0;
     
     // commands storage
     int m_loadNewSongIdx = -1;
