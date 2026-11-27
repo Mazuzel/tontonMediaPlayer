@@ -893,6 +893,16 @@ void ofApp::setProgramme(const std::string& name)
 void ofApp::prepare(const std::vector<std::string>& names)
 {
     m_prepared = names;
+    // the list covers the current song: a programme left out belongs to a song that is over. A song
+    // without programmes (no set) shows the static noise, not the last programme of the previous song
+    if (m_programme && !std::count(names.begin(), names.end(), m_programme->name))
+    {
+        ofLogNotice("tontonOSC") << "programme " << m_programme->name << " no longer prepared: none shown";
+        m_programme.reset();
+        m_programmeSong.clear();
+        m_lastSet.clear();  // the same value set again shows it again
+        m_media.pauseExcept({}, {});
+    }
     keepMedia();
     ofLogNotice("tontonOSC") << m_prepared.size() << " programmes prepared, " << m_media.size() << " media kept";
 }

@@ -15,7 +15,8 @@ the jumps and the loops. Stage Mapper knows none of them: it shows **programmes*
   message is repeated every 2 s). An unknown programme is reported once, the current one stays.
 - `/tonton/prepare Sceno <programme>...`: the programmes coming soon (the current song, and the next one
   once chosen). Their media are loaded in the background, a share of each frame, and the media no
-  programme of the list uses are released: a part change loads nothing.
+  programme of the list uses are released: a part change loads nothing. The programme shown, when left
+  out of the list, is dropped: a song without programmes shows the static noise.
 - `/tonton/time <playing> <bpm> <part> <beat> <length>`: where the music is. The layers count their beats
   from the start of the part (a new part number: a new part, a loop lap, a jump). Stopped, or no message
   from tlm for 5 s: static noise (`bad_tv`).
@@ -81,8 +82,8 @@ song folder.
 - `outline` (transparent images): `punk` (colored border changing on each beat), `collage` (white
   border and drop shadow)
 
-`tools/convert_structures.py` converted the former `structure.xml` of the songs (one-shot migration, see
-its header).
+The programmes were converted from the former `structure.xml` of the songs by a one-shot script,
+`tools/convert_structures.py`, removed since (in the git history).
 
 ## Media
 
