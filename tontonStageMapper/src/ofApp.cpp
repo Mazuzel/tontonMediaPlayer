@@ -54,7 +54,10 @@ void ofApp::setup(){
     ofSetFrameRate(0);
     m_framePacer.setFps(m_videoRefreshRate);
     m_profiler.setTargetFps(m_videoRefreshRate);
-    ofSetVerticalSync(true);
+    // no vsync on the control window either (the output window has none): both windows swap in the same
+    // loop, and a compositor stops pacing a window it no longer shows (Mutter/XWayland when the output
+    // window covers it) -> its vsync'd swap blocks up to ~1 s and lags the whole app. The pacer is the clock.
+    ofSetVerticalSync(false);
     
     // open midi in
     midiIn.listInPorts();
