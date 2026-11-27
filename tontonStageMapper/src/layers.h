@@ -2,19 +2,19 @@
 
 #include "ofMain.h"
 
-// A song part can describe what each screen shows as a stack of layers, drawn in order into every
-// screen (a TV of the wall, or the single fullscreen surface):
+// A programme (see programme.h) is a stack of layers, drawn in order into every screen (a TV of the
+// wall, or the single fullscreen surface):
 //
-//   <layers>
+//   <programme name="Verse">
+//       <layer type="clip" from="64.5"/>
 //       <layer type="shader" name="bg_pulse"/>
 //       <layer type="clips" files="flotte_cut,lasers_cut" fit="contain" size="0.8" motion="bounce" outline="punk"/>
 //       <layer type="clips" files="gerard_cut" screens="odd" start="8" end="30"/>
 //       <layer type="shader" name="bg_strobe" blend="add" start="16" end="32"/>
-//   </layers>
-//
-// Without <layers>, a part keeps the classic behavior (main clip, <clips>, <shader>).
+//   </programme>
 
 enum class LayerType { Shader, Clips, MainClip };
+enum class LayerFit { Cover, Contain, Stretch };
 enum class LayerMotion { None, Bounce, Pulse, Wobble, Shake, Drift };
 enum class LayerOutline { None, Punk, Collage };
 
@@ -22,10 +22,13 @@ struct LayerInfo
 {
     LayerType type = LayerType::Shader;
     std::string shader;             // shader: built-in (bg_*) or data/shaders/<name>.frag
-    std::vector<int> clipIndices;   // clips: indices in the song's clip list, spread over the screens
+    std::vector<std::string> clips; // clips: paths of the clips (songs/<Song>/clips/<file>), spread over the screens
+    std::string video;              // clip: path of the video (songs/<Song>/clip/clip.mp4 by default)
+    float fromSeconds = 0.0f;       // clip: position in the video at the start of the part
     uint32_t fps = 6;               // clips: image sequence rate
     float reaffectEvery = 0;        // clips: beats between rotations of the clips over the screens (0: never)
-    bool cover = true;              // clips / clip: fill the screen (cropped), or "contain": whole image, for cut-out objects
+    LayerFit fit = LayerFit::Cover; // clips / clip: fill the screen (cropped), "contain": whole image (cut-out
+                                    // objects), "stretch": the whole image stretched to the screen
     float size = 1.0f;              // clips / clip: size relative to the fitted size
     ofBlendMode blend = OF_BLENDMODE_ALPHA;
     LayerMotion motion = LayerMotion::None;
@@ -52,7 +55,7 @@ LayerTransform layerMotion(LayerMotion motion, float amount, float beat, int scr
 // a beat position or duration: "12", "12.5", "3/8" or "12+3/8"
 float parseBeats(const std::string& text, float defaultValue);
 
-// named lists of clips, from the <groups> of a song: usable in files="...", and in other groups
+// named lists of clips, from the <groups> of a song's programmes: usable in files="...", and in other groups
 using ClipGroups = std::map<std::string, std::vector<std::string>>;
 std::vector<std::string> expandClipGroups(const std::string& files, const ClipGroups& groups);
 
@@ -62,4 +65,5 @@ bool layerShownOnScreen(const LayerInfo& layer, int screenId);
 LayerType parseLayerType(const std::string& text);
 LayerMotion parseLayerMotion(const std::string& text);
 LayerOutline parseLayerOutline(const std::string& text);
+LayerFit parseLayerFit(const std::string& text);
 ofBlendMode parseLayerBlend(const std::string& text);

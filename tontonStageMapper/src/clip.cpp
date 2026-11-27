@@ -30,6 +30,11 @@ void Clip::play()
     
 }
 
+void Clip::pause()
+{
+    
+}
+
 void Clip::update()
 {
     

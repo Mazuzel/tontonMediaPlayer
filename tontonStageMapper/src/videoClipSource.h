@@ -2,10 +2,12 @@
 
 #include "ofMain.h"
 
+// The video of a song (clip/clip.mp4), kept on time: update() gets where the video should be, and seeks
+// when it drifts or when that position jumps (a new part, a loop, a jump)
 class VideoClipSource {
 public:
 	void setup();
-	void update(bool resync, float currentSongTimeMs, float& measuredDelayMs);
+	void update(float videoTimeMs);
 	void draw(int targetWidth, int targetHeight);
 
 	void closeVideo();
@@ -16,12 +18,15 @@ public:
 	std::string budgetIssue() const;
 	int getHeight() const { return m_videoHeight; }
 	void playVideo(float initTime);
+	void pause();
+	bool isPlaying() const { return m_isPlaying; }
 
 private:
-	int m_videoWidth;
-	int m_videoHeight;
+	int m_videoWidth = 0;
+	int m_videoHeight = 0;
 	ofVideoPlayer m_videoPlayer;
-	bool m_isPlaying;
+	bool m_isPlaying = false;
+	float m_lastTimeMs = 0;
 	void seekTo(float songTimeMs, float duration);
 
 	float m_nextSyncCheckMs = 0;

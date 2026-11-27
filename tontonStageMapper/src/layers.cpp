@@ -121,6 +121,14 @@ LayerOutline parseLayerOutline(const std::string& text)
     return LayerOutline::None;
 }
 
+LayerFit parseLayerFit(const std::string& text)
+{
+    if (text == "contain") return LayerFit::Contain;
+    if (text == "stretch") return LayerFit::Stretch;
+    if (!text.empty() && text != "cover") ofLogWarning("layers") << "unknown fit: " << text;
+    return LayerFit::Cover;
+}
+
 ofBlendMode parseLayerBlend(const std::string& text)
 {
     if (text == "add") return OF_BLENDMODE_ADD;

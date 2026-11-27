@@ -8,6 +8,7 @@ public:
     void setup(string path);
     bool isLoaded() const;
     void play();
+    void pause();
     void update();
     void draw(int width, int height, uint32_t fps);
     void release();

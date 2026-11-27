@@ -24,6 +24,11 @@ void VideoClip::play()
     m_player.play();
 }
 
+void VideoClip::pause()
+{
+    m_player.setPaused(true);
+}
+
 void VideoClip::update()
 {
     m_player.update();

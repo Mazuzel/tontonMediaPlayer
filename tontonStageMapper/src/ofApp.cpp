@@ -17,13 +17,18 @@ namespace fs = std::filesystem;
 
 namespace
 {
-    // song loading is spread over frames: it may use this share of a frame period...
+    // media loading is spread over frames: it may use this share of a frame period (less while
+    // showing: the next song loads while the current one plays)...
     const double kLoadBudgetRatio = 0.6;
+    const double kLoadBudgetRatioShowing = 0.25;
     // ...and a step predicted to end later than this (in frame periods) waits for the next frame,
     // so a load drops at most about one frame at a time
     const double kLoadOverrunRatio = 1.25;
-    // give up waiting for a video that never finishes prerolling
-    const uint64_t kVideoLoadTimeoutMs = 10000;
+
+    double now()
+    {
+        return ofGetElapsedTimeMicros() / 1e6;
+    }
 }
 
 
@@ -33,6 +38,7 @@ void ofApp::setup(){
     ofBackground(0);
     
     loadHwConfig();
+    m_programmes.setRoot(m_songsRootDir);
     
     m_quadSurfaces.push_back(QuadSurface());
     loadMappingNodes();
@@ -59,22 +65,18 @@ void ofApp::setup(){
     // window covers it) -> its vsync'd swap blocks up to ~1 s and lags the whole app. The pacer is the clock.
     ofSetVerticalSync(false);
     
-    // open midi in
-    midiIn.listInPorts();
-    midiIn.openPort(m_midiInputIdx);
-    midiIn.ignoreTypes(true, // sysex  <-- ignore timecode messages!
-        false, // timing <-- don't ignore clock messages!
-        true); // sensing
-    // add ofApp as a listener
-    midiIn.addListener(this);
+    // tontonOSC: tlm sends, we listen (a second Stage Mapper on the same port fails here, visibly)
+    ofxOscReceiverSettings osc;
+    osc.port = m_oscPort;
+    osc.reuse = false;
+    if (m_osc.setup(osc)) ofLogNotice("tontonOSC") << "listening on UDP port " << m_oscPort << ", slot " << m_slot;
+    else ofLogError("tontonOSC") << "can't listen on UDP port " << m_oscPort;
     
-    loadSetlist();
     prewarmVideoDecoding();
     
     // GUI
     m_addSurfaceButton.addListener(this, &ofApp::addSurface);
     m_gui.setup(); // most of the time you don't need a name
-    m_gui.add(m_latencySlider.setup("latency", 50, 0, 300));
     m_gui.add(m_extendSource.setup("extend source", false));
     m_gui.add(m_showTvFrame.setup("show TV frame", true));
     m_gui.add(m_crtIntensity.setup("crt intensity", 0.6, 0.0, 1.0));
@@ -142,124 +144,27 @@ void ofApp::update(){
         reallocateFbos();
         m_surfacesLock = false;
     }
-    
-    unsigned int currentSongPartIdx = getCurrentSongPartIdx();
-    if (!m_songLoading && m_songStart == SongStart::Started && currentSongPartIdx != m_previousSongPartIdx && currentSongPartIdx < m_songEvents.size()) {
-        // update extend source parameter
-        m_extendSource = m_songEvents[currentSongPartIdx].extendDisplay;
-        m_previousSongPartIdx = currentSongPartIdx;
-        
-        // reset video clips
-        m_videoMultiClipSource.playVideos();
-    }
-    unsigned int currentTick = int(m_tickCounter.getTickCount() / m_ticksPerBeat);
-    
-    // process commands (TODO use new commands vector and enum)
-    if (m_loadNewSongIdx >= 0)
-    {
-        m_currentSongIndex = m_loadNewSongIdx;
-        ofLog() << "loading new song: " << m_setlist[m_loadNewSongIdx];
-        m_loadNewSongIdx = -1;
-        m_songStart = SongStart::WaitingCue;
-        m_profiler.beginCpu("loadSong");
-        beginSongLoad();
-        m_profiler.endCpu("loadSong");
-    }
-    if (m_songLoading)
-    {
-        m_profiler.beginCpu("loadSong");
-        runSongLoadSteps();
-        m_profiler.endCpu("loadSong");
-    }
+
+    bool wasShowing = isShowing();
+    receiveOsc();
+    m_time.update(now());
+    if (isShowing() && (m_time.partStarted() || !wasShowing)) startProgramme();
+    if (wasShowing && !isShowing()) m_media.pauseExcept({}, {});
+
+    m_profiler.beginCpu("load");
+    loadMedia();
+    m_profiler.endCpu("load");
     VideoPlayerCloser::get().collect();
-
-    // process incoming commands, from oldest to newest
-    for (auto& cmd : m_incomingMidiCommands)
-    {
-        if (!cmd.complete || cmd.consumed)
-        {
-            continue;  // TODO we need to detect and drop incomplete messages that are not latest in the queue
-        }
-        
-        if (cmd.type == MidiCommandType::GO_TO_TICK)
-        {
-            ofLog() << "Applying new tick value: " << cmd.value;
-            m_tickCounter.forceTickValue(cmd.value * m_ticksPerBeat);
-            if (isSongRunning() && m_videoLoaded)
-            {
-                m_videoClipSource.playVideo(getCurrentSongTimeMs() / 1000.0);
-            }
-            cmd.consumed = true;
-        }
-        else if (cmd.type == MidiCommandType::PLAY)
-        {
-            // start
-            ofLog() << "Starting playback";
-            m_isPlaying = true;  // first: the song time given to the videos then includes the latency compensation
-            if (m_songStart != SongStart::Started) cueSongStart();  // started on the next clock tick
-            else if (!m_songLoading) startVideoPlayback();  // else started when the load completes
-            cmd.consumed = true;
-        }
-        else if (cmd.type == MidiCommandType::STOP)
-        {
-            m_tickCounter.restart();
-            ofLog() << "Stopping playback";
-            // For song_part_pc, do NOT restart tick counter here.
-            // Counter positioning is handled exclusively by JUMP_TO_PART.
-            // For legacy protocol, restart counter on stop (original behavior).
-            //if (m_timecodeProtocol == TIMECODE_LEGACY)
-            //{
-            //    m_tickCounter.restart();
-            //}
-            m_isPlaying = false;
-            if (m_songStart == SongStart::WaitingTick) m_songStart = SongStart::WaitingCue;
-            cmd.consumed = true;
-        }
-        else if (cmd.type == MidiCommandType::JUMP_TO_PART)
-        {
-            unsigned int partIdx = cmd.value;
-            if (partIdx < m_songEvents.size())
-            {
-                // Jump tick counter to the start of the target part.
-                m_tickCounter.forceTickValue(m_songEvents[partIdx].tick * m_ticksPerBeat);
-                // m_previousSongPartIdx = partIdx;
-                // m_extendSource = m_songEvents[partIdx].extendDisplay;
-                ofLog() << "[song_part_pc] Jumping to part " << partIdx
-                        << " (tick " << m_songEvents[partIdx].tick << ")";
-                if (isSongRunning() && m_videoLoaded)
-                {
-                    m_videoClipSource.playVideo(getCurrentSongTimeMs() / 1000.0);
-                    //m_videoMultiClipSource.playVideos();
-                }
-            }
-            else
-            {
-                ofLogWarning() << "[song_part_pc] Invalid part index: " << partIdx
-                               << " (song has " << m_songEvents.size() << " parts)";
-            }
-            cmd.consumed = true;
-        }
-    }
-
-    if (m_songStart == SongStart::WaitingTick && m_tickCounter.getTickCount() != m_songStartCueTicks)
-    {
-        ofLog() << "first clock tick of the new song: starting it";
-        m_songStart = SongStart::Started;
-        if (isSongRunning()) startVideoPlayback();  // else started when the load completes
-    }
     
     // video decoding runs in GStreamer threads; this mostly measures frame uploads to textures
     m_profiler.beginCpu("video");
-    if (isSongRunning() && (m_videoClipFiles.size() > 0))
-    {
-        m_videoMultiClipSource.update();
-    }
-    
-    if (m_videoLoaded && isSongRunning())
-    {
-        m_videoClipSource.update(true, getCurrentSongTimeMs(), m_measuredVideoDelayMs);
-    }
+    if (isShowing()) followVideos();
     m_profiler.endCpu("video");
+    if (m_fbosWaitVideo && shownVideo() != nullptr)
+    {
+        m_fbosWaitVideo = false;
+        reallocateFbos();  // the big image is never larger than the video
+    }
         
     // drawing into fbo
     m_profiler.beginCpu("sources");
@@ -267,7 +172,7 @@ void ofApp::update(){
     if (m_extendSource && !isFullscreenMode())
     {
         ofFbo& fbo = m_extendedFboSource.getTarget();
-        drawInScreen(0, fbo, currentSongPartIdx, currentTick);
+        drawInScreen(0, fbo);
         m_extendedFboSource.swap();
         drawExtendedScreen();
     }
@@ -276,7 +181,7 @@ void ofApp::update(){
         for (uint32_t i = 0; i < m_fboSources.size(); i++)
         {
             ofFbo& fbo = m_fboSources[i].getTarget();
-            drawInScreen(i, fbo, currentSongPartIdx, currentTick);
+            drawInScreen(i, fbo);
             m_fboSources[i].swap();
         }
     }
@@ -330,7 +235,7 @@ void ofApp::update(){
     m_profiler.endGpu("crt");
 }
 
-void ofApp::drawInScreen(int screenId, ofFbo& fbo, int currentSongPartIdx, int currentTick)
+void ofApp::drawInScreen(int screenId, ofFbo& fbo)
 {
     fbo.begin();
     ofClear(0);
@@ -340,101 +245,40 @@ void ofApp::drawInScreen(int screenId, ofFbo& fbo, int currentSongPartIdx, int c
         // default background
         ofBackground(50);
     }
-    
-    if (isSongRunning() && !m_songEvents.empty() && !m_songEvents[currentSongPartIdx].layers.empty())
-    {
-        // part length in beats, to know the rotations of its clips (-1: last part, no end)
-        float partLength = currentSongPartIdx + 1 < m_songEvents.size()
-            ? m_songEvents[currentSongPartIdx + 1].tick - m_songEvents[currentSongPartIdx].tick : -1.0f;
-        drawLayers(m_songEvents[currentSongPartIdx], partLength, fbo, screenId);
-    }
-    else if (isSongRunning())
-    {
-        bool drawn = false;
-        if (m_videoLoaded)
-        {
-            m_videoClipSource.draw(fbo.getWidth(), fbo.getHeight());
-            drawn = true;
-        }
-
-        if (m_songEvents.size() > 0 && m_songEvents[currentSongPartIdx].clips.size() > 0)
-        {
-            int reaffect = m_songEvents[currentSongPartIdx].reaffectScreenEvery;
-            int tickOffset = 0;
-            if (reaffect > 0)
-            {
-                tickOffset = currentTick / reaffect;
-            }
-            
-            int clipIdx = 0;
-            if (!m_songEvents[currentSongPartIdx].sameClipOnAllScreens) clipIdx = screenId;
-
-            int nClips = (int)m_songEvents[currentSongPartIdx].clips.size();
-            int clipListIndex = ((int)(clipIdx - tickOffset) % nClips + nClips) % nClips;  // guard against negative modulo
-            int clipIndex = m_songEvents[currentSongPartIdx].clips[clipListIndex].index;
-            uint32_t fps = m_songEvents[currentSongPartIdx].clips[clipListIndex].fps;
-            unsigned int tickStart = m_songEvents[currentSongPartIdx].clips[clipListIndex].tickStart;
-            unsigned int tickEnd = m_songEvents[currentSongPartIdx].clips[clipListIndex].tickEnd;
-            if (clipIndex >= 0 && currentTick >= tickStart && currentTick < tickEnd)
-            {
-                m_videoMultiClipSource.draw(clipIndex, fbo.getWidth(), fbo.getHeight(), fps);
-                drawn = true;
-            }
-            
-        }
-
-        // nothing to show in this part: static noise rather than a black screen
-        if (!drawn && m_shadersSource.getCurrentShader(currentTick) == nullptr)
-        {
-            drawDefaultShader(fbo, screenId);
-        }
-        // TODO 24 tick per beat for tonton media player, tmp way to pass info
-        m_shadersSource.draw(fbo.getWidth(), fbo.getHeight(), currentTick, getCurrentSongTimeMs() / 1000.0, screenId);
-    }
-    else
-    {
-        drawDefaultShader(fbo, screenId);
-    }
-    
+    // stopped, tlm silent or no programme yet: static noise
+    if (isShowing()) drawLayers(*m_programme, fbo, screenId);
+    else drawDefaultShader(fbo, screenId);
     fbo.end();
 }
 
-float ofApp::getCurrentBeat()
-{
-    // song position in beats, with the latency compensation of the "latency" slider
-    if (m_songEvents.empty()) return 0.0f;
-    float bpm = m_songEvents[getCurrentSongPartIdx()].bpm;
-    float latencyTicks = m_latencySlider / 1000.0f * bpm / 60.0f * m_ticksPerBeat;
-    return (m_tickCounter.getTickCount() + latencyTicks) / (float)m_ticksPerBeat;
-}
-
-void ofApp::drawLayers(const songEvent& part, float partLength, ofFbo& fbo, int screenId)
+void ofApp::drawLayers(const Programme& programme, ofFbo& fbo, int screenId)
 {
     float width = fbo.getWidth();
     float height = fbo.getHeight();
-    float beat = getCurrentBeat();
-    float songTime = getCurrentSongTimeMs() / 1000.0f;
-
-    float beatInPart = beat - part.tick;
+    float beat = m_time.songBeat();
+    float songTime = m_time.songSeconds();
+    float bpm = m_time.bpm();
+    float beatInPart = m_time.beatInPart();
+    float partLength = m_time.partLength() > 0 ? m_time.partLength() : -1.0f;  // -1: no end
     bool drawnAny = false;
 
     // a short zap through the static noise, like a channel change, just before a layer starts during the part
     // (it replaces another one, as in Legume "Verse BD") or its clips swap screens: the new image comes on the beat
     bool zapping = false;
-    for (auto& layer : part.layers)
+    for (auto& layer : programme.layers)
     {
         if (layer.zapSeconds <= 0 || !layerShownOnScreen(layer, screenId)) continue;
-        float zapBeats = layer.zapSeconds * part.bpm / 60.0f;
+        float zapBeats = layer.zapSeconds * bpm / 60.0f;
         float end = layer.endBeat >= 0 ? layer.endBeat : partLength;
         if (layer.startBeat > 0 && beatInPart >= layer.startBeat - zapBeats && beatInPart < layer.startBeat) zapping = true;
-        if (layer.type == LayerType::Clips && layer.clipIndices.size() > 1 && layer.reaffectEvery > 0 && beatInPart >= layer.startBeat)
+        if (layer.type == LayerType::Clips && layer.clips.size() > 1 && layer.reaffectEvery > 0 && beatInPart >= layer.startBeat)
         {
-            float nextRotation = (floor(beat / layer.reaffectEvery) + 1.0f) * layer.reaffectEvery - part.tick;
+            float nextRotation = (floor(beatInPart / layer.reaffectEvery) + 1.0f) * layer.reaffectEvery;
             if (nextRotation - beatInPart < zapBeats && (end < 0 || nextRotation < end)) zapping = true;
         }
     }
 
-    for (auto& layer : part.layers)
+    for (auto& layer : programme.layers)
     {
         if (zapping) break;
         if (beatInPart < layer.startBeat || (layer.endBeat >= 0 && beatInPart >= layer.endBeat)) continue;
@@ -451,7 +295,7 @@ void ofApp::drawLayers(const songEvent& part, float partLength, ofFbo& fbo, int 
             shader->setUniform2f("resolution", width, height);
             shader->setUniform1f("time", songTime);
             shader->setUniform1f("beat", beat);
-            shader->setUniform1f("bpm", part.bpm);
+            shader->setUniform1f("bpm", bpm);
             shader->setUniform1i("screenId", screenId);
             ofDrawRectangle(0, 0, width, height);
             shader->end();
@@ -460,25 +304,37 @@ void ofApp::drawLayers(const songEvent& part, float partLength, ofFbo& fbo, int 
 
         // an image / video layer: which content, and its size (aspect kept, covering or contained in the screen)
         glm::vec2 content;
-        int clipIndex = -1;
+        Clip* clip = nullptr;
+        VideoClipSource* video = nullptr;
         if (layer.type == LayerType::Clips)
         {
-            if (layer.clipIndices.empty()) continue;
-            int rotation = layer.reaffectEvery > 0 ? (int)floor(beat / layer.reaffectEvery) : 0;
-            int count = layer.clipIndices.size();
-            clipIndex = layer.clipIndices[((screenId + rotation) % count + count) % count];
-            content = m_videoMultiClipSource.clipSize(clipIndex);
+            if (layer.clips.empty()) continue;
+            int rotation = layer.reaffectEvery > 0 ? (int)floor(beatInPart / layer.reaffectEvery) : 0;
+            int count = layer.clips.size();
+            clip = m_media.clip(layer.clips[((screenId + rotation) % count + count) % count]);
+            if (clip == nullptr) continue;
+            content = clip->contentSize();
         }
         else
         {
-            if (!m_videoLoaded) continue;
-            content = glm::vec2(m_videoClipSource.getWidth(), m_videoClipSource.getHeight());
+            video = m_media.video(layer.video);
+            if (video == nullptr || !video->isPlaying()) continue;
+            content = glm::vec2(video->getWidth(), video->getHeight());
         }
-        if (content.x <= 0 || content.y <= 0) continue;  // missing clip, or video not ready yet: nothing to show
-        float fit = layer.cover ? std::max(width / content.x, height / content.y) : std::min(width / content.x, height / content.y);
-        fit *= layer.size;
-        if (layer.cover && layer.motion != LayerMotion::None && layer.motion != LayerMotion::Pulse) fit *= 1.15f;  // moves don't uncover the edges
-        glm::vec2 drawn = content * fit;
+        if (content.x <= 0 || content.y <= 0) continue;  // missing clip, or not loaded yet: nothing to show
+        glm::vec2 drawn;
+        if (layer.fit == LayerFit::Stretch)
+        {
+            drawn = glm::vec2(width, height) * layer.size;
+        }
+        else
+        {
+            bool cover = layer.fit == LayerFit::Cover;
+            float fit = cover ? std::max(width / content.x, height / content.y) : std::min(width / content.x, height / content.y);
+            fit *= layer.size;
+            if (cover && layer.motion != LayerMotion::None && layer.motion != LayerMotion::Pulse) fit *= 1.15f;  // moves don't uncover the edges
+            drawn = content * fit;
+        }
 
         drawnAny = true;
 
@@ -498,14 +354,8 @@ void ofApp::drawLayers(const songEvent& part, float partLength, ofFbo& fbo, int 
             outline->setUniform1f("thickness", std::min(content.x, content.y) * 0.025f);
             outline->setUniform1f("beat", beat);
         }
-        if (layer.type == LayerType::Clips)
-        {
-            m_videoMultiClipSource.draw(clipIndex, drawn.x, drawn.y, layer.fps);
-        }
-        else
-        {
-            m_videoClipSource.draw(drawn.x, drawn.y);
-        }
+        if (clip != nullptr) clip->draw(drawn.x, drawn.y, layer.fps);
+        else video->draw(drawn.x, drawn.y);
         if (outline != nullptr) outline->end();
         ofPopMatrix();
     }
@@ -663,17 +513,17 @@ void ofApp::draw(){
         //---------------------------------------------- status bar
         ofSetColor(255);
         
-        // time
-        ofDrawBitmapString("time: ", 100, 15);
-        ofDrawBitmapString(to_string(getCurrentSongTimeMs() / 1000.0), 145, 15);
-        
-        // ticks
-        ofDrawBitmapString("ticks: ", 240, 15);
-        ofDrawBitmapString(to_string(int(m_tickCounter.getTickCount() / m_ticksPerBeat)), 290, 15);
-        
-        // current song part
-        ofDrawBitmapString("song part:", 240, 30);
-        ofDrawBitmapString(to_string(getCurrentSongPartIdx()), 330, 30);
+        // tlm and where the music is
+        std::string tlm = !m_time.heard() ? "tlm: silent" : m_time.playing() ? "tlm: playing" : "tlm: stopped";
+        ofDrawBitmapString(tlm, 100, 15);
+        if (m_time.playing())
+        {
+            std::stringstream position;
+            position << "part " << m_time.part() << "  beat " << ofToString(m_time.beatInPart(), 1);
+            if (m_time.partLength() > 0) position << " / " << ofToString(m_time.partLength(), 0);
+            position << "  " << ofToString(m_time.bpm(), 1) << " bpm";
+            ofDrawBitmapString(position.str(), 240, 30);
+        }
         
         // mapping setup name
         ofDrawBitmapString("mapping: " + m_mappingSetups[m_mappingSetupIdx], 240, 520);
@@ -681,19 +531,22 @@ void ofApp::draw(){
         // fps
         std::stringstream strmFps;
         strmFps << round(ofGetFrameRate()) << " fps";
-        ofDrawBitmapString(strmFps.str(), 420, 15);
+        ofDrawBitmapString(strmFps.str(), 240, 15);
         
-        // current song
+        // the programme shown, and the media kept ready
         ofSetColor(255);
-        ofDrawBitmapString(m_setlist[m_currentSongIndex] + (m_songLoading ? "  (loading...)" : ""), 600, 15);
-        if (m_mediaBudgetIssues > 0)
+        ofDrawBitmapString(m_programme ? m_programme->name : "(no programme)", 600, 15);
+        std::string media = ofToString(m_prepared.size()) + " programmes prepared, " + ofToString(m_media.size()) + " media"
+            + (m_media.isLoading() ? " (loading...)" : "");
+        ofDrawBitmapString(media, 600, 30);
+        if (m_media.budgetIssues() > 0)
         {
             ofSetColor(255, 150, 0);
-            ofDrawBitmapString(ofToString(m_mediaBudgetIssues) + " media over budget (see console)", 600, 30);
+            ofDrawBitmapString(ofToString(m_media.budgetIssues()) + " media over budget (see console)", 600, 45);
             ofSetColor(255);
         }
         ofSetColor(128);
-        if (m_isPlaying)
+        if (isShowing())
         {
             ofSetColor(50, 255, 25);
         }
@@ -884,30 +737,8 @@ void ofApp::loadHwConfig() {
 #endif
     std::string settingsPath = settingsDir + "settings.xml";
     
-    map<int, string> midiInDevices = getMidiInDevices();
-    vector<int> attributedMidiInDevices;  // list devices already resolved to dispatch properly virtual devices with identical names
-    
     if (settings.load(settingsPath)) {
         settings.pushTag("settings");
-        
-        {
-            string deviceId = settings.getValue("midi_in", "default");
-            // resolve port
-            for (auto itr = midiInDevices.begin(); itr != midiInDevices.end(); ++itr) {
-                if (itr->second.find(deviceId) != std::string::npos)
-                {
-                    // found
-                    unsigned int index = std::distance(midiInDevices.begin(), itr);
-                    if (std::count(attributedMidiInDevices.begin(), attributedMidiInDevices.end(), index)) {
-                        continue;
-                    }
-                    attributedMidiInDevices.push_back(index);
-                    m_midiInputIdx = itr->first;
-                    ofLog() << "found sceno control input device " << itr->first << ", " << itr->second;
-                    break;
-                }
-            }
-        }
 
         if (settings.tagExists("songs_root_dir"))
         {
@@ -915,33 +746,13 @@ void ofApp::loadHwConfig() {
             ofLogNotice() << "config: songs_root_dir = " << m_songsRootDir;
         }
 
+        // tontonOSC: the UDP port tlm sends to (address of [followers.StageMapper] in its hardware profile)
+        // and the slot followed
+        m_oscPort = settings.getValue("osc_port", m_oscPort);
+        m_slot = settings.getValue("osc_slot", m_slot);
+
         m_profiler.setEnabled(settings.getValue("profiling", 0) == 1);
         m_videoRefreshRate = settings.getValue("render_fps", 24);
-
-        // timecode protocol: "legacy" (default) or "song_part_pc"
-        string protocol = settings.getValue("timecode_protocol", "legacy");
-        if (protocol == "song_part_pc")
-        {
-            m_timecodeProtocol = TIMECODE_SONG_PART_PC;
-            m_songPartPcSongChannel = settings.getValue("song_channel", 16);
-            m_songPartPcPartChannel = settings.getValue("part_channel", 15);
-            ofLogNotice() << "config: timecode_protocol = song_part_pc"
-                          << ", song_channel = " << m_songPartPcSongChannel
-                          << ", part_channel = " << m_songPartPcPartChannel;
-        }
-        else
-        {
-            m_timecodeProtocol = TIMECODE_LEGACY;
-            ofLogNotice() << "config: timecode_protocol = legacy";
-        }
-//        m_videoStartDelayMs = settings.getValue("video_start_delay_ms", 0);
-//        if (settings.tagExists("video_speed_change_delay_ms"))
-//        {
-//        }
-//        if (settings.tagExists("nb_ignored_startup_ticks"))
-//        {
-//            metronome.setNbIgnoredStartupsTicks(settings.getValue("nb_ignored_startup_ticks", 4));
-//        }
         
         m_showControls = settings.getValue("show_video_window", 1) == 1;
 
@@ -971,42 +782,20 @@ void ofApp::loadHwConfig() {
 }
 
 //--------------------------------------------------------------
-void ofApp::loadSetlist() {
-    ofDirectory dir;
-    dir.listDir(m_songsRootDir);
-    ofxXmlSettings settings;
-    string filePath = "setlist.xml";
-    if (settings.load(filePath)) {
-        settings.pushTag("setlist");
-        int numberOfSongs = settings.getNumTags("song");
-        for (int i = 0; i < numberOfSongs; i++) {
-            settings.pushTag("song", i);
-            std::string songName = settings.getValue("name", "");
-            // TODO verifs
-            m_setlist.push_back(songName);
-            settings.popTag();
-        }
-    }
-    else {
-        ofLogError() << "setlist.xml not found, creating a default setlist";
-        for (int i = 0; i < dir.size(); i++) {
-            m_setlist.push_back(dir.getName(i));
-        }
-    }
-    ofLog() << "init setlist";
-}
-
-//--------------------------------------------------------------
 void ofApp::prewarmVideoDecoding()
 {
     // the first video opened after launch pays the GStreamer / decoder initialization (~700 ms):
-    // pay it at startup instead, with the first video of the setlist, loaded then closed in the background
-    for (auto& song : m_setlist)
+    // pay it at startup instead, with the first video found in the songs, loaded then closed in the background
+    ofDirectory songs(m_songsRootDir);
+    songs.listDir();
+    songs.sort();
+    for (size_t i = 0; i < songs.size(); i++)
     {
-        string videoPath = m_songsRootDir + song + "/clip/clip.mp4";
+        string songDir = songs.getPath(i) + "/";
+        string videoPath = songDir + "clip/clip.mp4";
         if (!ofFile(videoPath).exists())
         {
-            ofDirectory clipsDir(m_songsRootDir + song + "/clips/");
+            ofDirectory clipsDir(songDir + "clips/");
             if (!clipsDir.exists()) continue;
             clipsDir.allowExt("mp4");
             if (clipsDir.listDir() == 0) continue;
@@ -1021,432 +810,194 @@ void ofApp::prewarmVideoDecoding()
     }
 }
 
-void ofApp::beginSongLoad()
+//--------------------------------------------------------------
+void ofApp::receiveOsc()
 {
-    // screens show the default shader until the load completes (see drawInScreen)
-    m_songLoading = true;
-    m_songLoadStartMs = ofGetElapsedTimeMillis();
-    m_songLoadFrames = 0;
-    m_songLoadStepIdx = 0;
-    m_loadSteps.clear();
-    m_mediaBudgetIssues = 0;
-
-    // release the previous song right away: never both songs in memory
-    m_videoClipSource.closeVideo();
-    m_videoMultiClipSource.closeVideos();
-    m_videoLoaded = false;
-
-    // the structure is parsed synchronously (fast): MIDI part jumps received during the load need it
-    int previousMappingSetupIdx = m_mappingSetupIdx;
-    if (!loadSongStructure())
+    // tontonOSC (doc/tonton-osc.md in tontonLiveMachine): messages repeated every 2 s, idempotent
+    ofxOscMessage message;
+    while (m_osc.getNextMessage(message))
     {
-        m_songLoading = false;
-        return;
-    }
+        const std::string& address = message.getAddress();
+        size_t count = message.getNumArgs();
+        auto type = [&](size_t i) { return i < count ? message.getArgType(i) : OFXOSC_TYPE_NONE; };
+        auto text = [&](size_t i) { return type(i) == OFXOSC_TYPE_STRING ? message.getArgAsString(i) : std::string(); };
+        auto number = [&](size_t i) -> double {
+            if (type(i) == OFXOSC_TYPE_INT32) return message.getArgAsInt32(i);
+            if (type(i) == OFXOSC_TYPE_FLOAT) return message.getArgAsFloat(i);
+            return 0.0;
+        };
+        bool ourSlot = ofToLower(text(0)) == ofToLower(m_slot);
 
-    // the transition marks a mapping change (TV wall <-> fullscreen) and plays its whole duration,
-    // whatever the load takes; between two songs on the same mapping, the load is seamless
-    if (m_mappingSetupIdx != previousMappingSetupIdx) m_transition.start(m_fboMapping);
-
-    string songDir = m_songsRootDir + m_setlist[m_currentSongIndex];
-
-    // start all video loads first: GStreamer prerolls them in parallel with the steps below
-    m_loadSteps.push_back([this, songDir]() {
-        string clipPath = songDir + "/clip/clip.mp4";
-        if (ofFile(clipPath).exists())
+        if (address == "/tonton/set" && ourSlot && count == 2)
         {
-            m_videoClipSource.loadVideo(clipPath);
-            m_videoLoaded = true;
+            // applied when it differs from the last value received: the repeats don't undo a change made here
+            std::string value = text(1);
+            if (value == m_lastSet) continue;
+            m_lastSet = value;
+            setProgramme(value);
         }
-        if (m_videoClipFiles.size() > 0)
+        else if (address == "/tonton/prepare" && ourSlot)
         {
-            m_videoMultiClipSource.loadVideos(songDir + "/clips/", m_videoClipFiles);
+            std::vector<std::string> names;
+            for (size_t i = 1; i < count; i++) names.push_back(text(i));
+            std::sort(names.begin(), names.end());  // the order has no meaning
+            if (names != m_prepared) prepare(names);
         }
-        return LoadStep::Done;
-    });
-
-    // layer shaders: one per step (a compile takes 10-30 ms), then cached for the next songs
-    auto layerShaders = std::make_shared<std::vector<std::string>>();
-    for (auto& event : m_songEvents)
-    {
-        for (auto& layer : event.layers)
+        else if (address == "/tonton/time" && count >= 5)
         {
-            std::string name = layer.type == LayerType::Shader ? layer.shader : layer.outline != LayerOutline::None ? "outline" : "";
-            if (!name.empty() && std::count(layerShaders->begin(), layerShaders->end(), name) == 0) layerShaders->push_back(name);
+            m_time.receive(number(0) != 0, number(1), (int)number(2), number(3), number(4), now());
         }
     }
-    m_loadSteps.push_back([this, layerShaders]() {
-        if (layerShaders->empty()) return LoadStep::Done;
-        std::string name = layerShaders->back();
-        layerShaders->pop_back();
-        if (name == "outline") m_shaderLibrary.outline();
-        else m_shaderLibrary.get(name);
-        return layerShaders->empty() ? LoadStep::Done : LoadStep::More;
-    });
-
-    m_loadSteps.push_back([this]() {
-        m_shadersSource.setup(m_songEvents, m_shaderLibrary);
-        return LoadStep::Done;
-    });
-
-    // image sequences: one image per call
-    m_loadSteps.push_back([this]() {
-        return m_videoMultiClipSource.loadNext() ? LoadStep::More : LoadStep::Done;
-    });
-
-    m_loadSteps.push_back([this]() {
-        bool ready = (!m_videoLoaded || m_videoClipSource.isLoaded()) && m_videoMultiClipSource.isLoaded();
-        if (ready) return LoadStep::Done;
-        if (ofGetElapsedTimeMillis() - m_songLoadStartMs > kVideoLoadTimeoutMs)
-        {
-            ofLogError() << "song load: videos still not ready after " << kVideoLoadTimeoutMs << " ms, starting without them";
-            return LoadStep::Done;
-        }
-        return LoadStep::Wait;
-    });
-}
-
-void ofApp::runSongLoadSteps()
-{
-    // at least one unit of work per frame, then as many as fit in the frame budget
-    const double periodMs = 1000.0 / m_framePacer.getFps();
-    const uint64_t startUs = ofGetElapsedTimeMicros();
-    bool first = true;
-    m_songLoadFrames++;
-
-    while (!m_loadSteps.empty())
-    {
-        double elapsedMs = (ofGetElapsedTimeMicros() - startUs) / 1000.0;
-        if (!first && (elapsedMs >= periodMs * kLoadBudgetRatio
-                       || elapsedMs + m_lastLoadUnitMs > periodMs * kLoadOverrunRatio))
-        {
-            return;
-        }
-        first = false;
-
-        uint64_t unitStartUs = ofGetElapsedTimeMicros();
-        LoadStep result = m_loadSteps.front()();
-        m_lastLoadUnitMs = (ofGetElapsedTimeMicros() - unitStartUs) / 1000.0;
-        if (m_lastLoadUnitMs > periodMs)
-        {
-            ofLogNotice() << "song load: step " << m_songLoadStepIdx << " took " << m_lastLoadUnitMs << " ms (frame dropped)";
-        }
-
-        if (result == LoadStep::Wait) return;  // async work pending: check again next frame
-        if (result == LoadStep::Done)
-        {
-            m_loadSteps.pop_front();
-            m_songLoadStepIdx++;
-        }
-    }
-
-    finishSongLoad();
-}
-
-void ofApp::reportMediaBudget()
-{
-    std::vector<std::string> issues;
-    if (m_videoLoaded)
-    {
-        std::string issue = m_videoClipSource.budgetIssue();
-        if (!issue.empty()) issues.push_back("clip/clip.mp4: " + issue);
-    }
-    for (auto& issue : m_videoMultiClipSource.budgetIssues()) issues.push_back("clips/" + issue);
-
-    string song = m_setlist[m_currentSongIndex];
-    for (auto& issue : issues) ofLogWarning("media budget") << song << "/" << issue;
-    if (!issues.empty())
-    {
-        ofLogWarning("media budget") << issues.size() << " media over budget in " << song
-                                     << ": tools/prepare_media.sh brings them within budget";
-    }
-    m_mediaBudgetIssues = issues.size();
-}
-
-void ofApp::finishSongLoad()
-{
-    if (m_videoLoaded) m_videoClipSource.finishLoading();
-    m_previousSongPartIdx = 0;
-    m_songLoading = false;
-    reallocateFbos();  // the song and its clip size are known now
-    reportMediaBudget();
-    ofLogNotice() << "song " << m_setlist[m_currentSongIndex] << " loaded in "
-                  << ofGetElapsedTimeMillis() - m_songLoadStartMs << " ms (" << m_songLoadFrames << " frames)"
-                  << (m_videoLoaded ? ", clip " + ofToString(m_videoClipSource.getWidth()) + "x" + ofToString(m_videoClipSource.getHeight()) : "");
-
-    // hot start: the new song's first tick already received during the load
-    if (isSongRunning()) startVideoPlayback();
-}
-
-bool ofApp::loadSongStructure()
-{
-    string songName = m_setlist[m_currentSongIndex];
-
-    m_songEvents.clear();
-
-    ofxXmlSettings settings;
-    string filePath = m_songsRootDir + songName + "/structure.xml";
-    if (settings.load(filePath)) {
-        // load song structure
-        settings.pushTag("structure");
-
-        // load mapping settings if defined
-        if (settings.tagExists("mapping"))
-        {
-            settings.pushTag("mapping");
-            string mappingSetup = settings.getValue("setup", m_mappingSetups[0]);
-
-            for (int i = 0; i < m_mappingSetups.size(); i++)
-            {
-                if (m_mappingSetups[i] == mappingSetup)
-                {
-                    m_mappingSetupIdx = i;
-                    m_reloadMappingNodesFromFile = true;
-                    ofLogNotice() << "Loaded mapping setup: " << mappingSetup;
-                    break;
-                }
-            }
-            settings.popTag();
-        }
-
-        ClipGroups clipGroups;
-        if (settings.tagExists("groups"))
-        {
-            settings.pushTag("groups");
-            for (int i = 0; i < settings.getNumTags("group"); i++)
-            {
-                clipGroups[settings.getAttribute("group", "name", "", i)] = ofSplitString(settings.getAttribute("group", "files", "", i), ",", true, true);
-            }
-            settings.popTag();
-        }
-
-        settings.pushTag("songparts");
-        int numberOfParts = settings.getNumTags("songpart");
-        m_videoClipFiles.clear();
-        uint32_t nextTick = 0;
-        for (int i = 0; i < numberOfParts; i++) {
-            settings.pushTag("songpart", i);
-            songEvent e;
-            e.bpm = settings.getValue("bpm", 120.0);  // same default as elektron_player
-            e.programName = settings.getValue("program", "F16");
-            if (settings.tagExists("tick_len", 0))
-            {
-                e.tick = nextTick;
-                nextTick += settings.getValue("tick_len", 0);
-            }
-            else if (settings.tagExists("length", 0))
-            {
-                e.tick = nextTick;
-                nextTick += settings.getValue("length", 0);
-            }
-            else
-            {
-                e.tick = settings.getValue("tick", 0);
-            }
-            if (settings.tagExists("shader"))
-            {
-                e.shader = settings.getValue("shader", "");
-            }
-            if (settings.tagExists("clips"))
-            {
-                settings.pushTag("clips");
-                int numberOfClips = settings.getNumTags("clip");
-                for (int j = 0; j < numberOfClips; j++)
-                {
-                    settings.pushTag("clip", j);
-                    uint32_t fps = settings.getValue("fps", 2);
-                    string file = settings.getValue("file", "");
-                    if (file.size() == 0) continue;
-                    if (std::count(m_videoClipFiles.begin(), m_videoClipFiles.end(), file) == 0)
-                    {
-                        m_videoClipFiles.push_back(file);
-                    }
-                    ClipInfo clipInfo;
-                    clipInfo.name = file;
-                    clipInfo.fps = fps;
-                    
-                    clipInfo.index = getFirstOccurenceIndex(m_videoClipFiles, file);
-                    
-                    clipInfo.tickStart = e.tick;
-                    clipInfo.tickEnd = e.tick + 1000;
-                    if (settings.tagExists("display_start") && settings.tagExists("display_end"))
-                    {
-                        clipInfo.tickStart = settings.getValue("display_start", (int)(e.tick));
-                        clipInfo.tickEnd = settings.getValue("display_end", (int)(e.tick + 1000));
-                    }
-                    e.clips.push_back(clipInfo);
-                    settings.popTag();
-                }
-                settings.popTag();
-            }
-            if (settings.tagExists("reaffect_screen_every"))
-            {
-                e.reaffectScreenEvery = settings.getValue("reaffect_screen_every", 0);
-            }
-            if (settings.tagExists("same_clip_on_all_screens"))
-            {
-                e.sameClipOnAllScreens = settings.getValue("same_clip_on_all_screens", 0) == 1;
-            }
-            e.extendDisplay = settings.getValue("extend_display", 0) == 1;
-            if (settings.tagExists("layers"))
-            {
-                settings.pushTag("layers");
-                for (int j = 0; j < settings.getNumTags("layer"); j++)
-                {
-                    LayerInfo layer;
-                    layer.type = parseLayerType(settings.getAttribute("layer", "type", "shader", j));
-                    layer.shader = settings.getAttribute("layer", "name", "", j);
-                    for (auto& file : expandClipGroups(settings.getAttribute("layer", "files", "", j), clipGroups))
-                    {
-                        if (std::count(m_videoClipFiles.begin(), m_videoClipFiles.end(), file) == 0) m_videoClipFiles.push_back(file);
-                        layer.clipIndices.push_back(getFirstOccurenceIndex(m_videoClipFiles, file));
-                    }
-                    layer.fps = settings.getAttribute("layer", "fps", 6, j);
-                    layer.reaffectEvery = parseBeats(settings.getAttribute("layer", "reaffect", "", j), 0.0f);
-                    layer.size = settings.getAttribute("layer", "size", 1.0, j);
-                    layer.cover = settings.getAttribute("layer", "fit", "cover", j) != "contain";
-                    layer.blend = parseLayerBlend(settings.getAttribute("layer", "blend", "", j));
-                    layer.motion = parseLayerMotion(settings.getAttribute("layer", "motion", "", j));
-                    layer.amount = settings.getAttribute("layer", "amount", 1.0, j);
-                    layer.outline = parseLayerOutline(settings.getAttribute("layer", "outline", "", j));
-                    parseLayerScreens(settings.getAttribute("layer", "screens", "", j), layer);
-                    layer.startBeat = parseBeats(settings.getAttribute("layer", "start", "", j), 0.0f);
-                    layer.endBeat = parseBeats(settings.getAttribute("layer", "end", "", j), -1.0f);
-                    layer.zapSeconds = std::max(0.0, settings.getAttribute("layer", "zap", 0.15, j));
-                    e.layers.push_back(layer);
-                }
-                settings.popTag();
-            }
-            m_songEvents.push_back(e);
-            settings.popTag();
-        }
-    }
-    else {
-        ofLogError() << "Impossible de charger " + filePath;
-        return false;
-    }
-    return true;
-}
-
-bool isCommandConsumed(MidiCommand cmd)
-{
-    return cmd.consumed;
 }
 
 //--------------------------------------------------------------
-void ofApp::newMidiMessage(ofxMidiMessage& message) {
-    // ofLog() << "incoming MIDI on ch " << message.channel << " with value " << message.value;
+void ofApp::setProgramme(const std::string& name)
+{
+    std::optional<Programme> programme = m_programmes.find(name);
+    if (!programme) return;  // unknown (logged once): the current one stays
+    bool newSong = programme->song != m_programmeSong;
+    m_programme = programme;
+    m_programmeSong = programme->song;
+    ofLogNotice("tontonOSC") << "programme " << name;
+    keepMedia();  // not prepared: loaded now, it shows what is ready meanwhile
 
-    if (m_timecodeProtocol == TIMECODE_SONG_PART_PC)
+    // a mapping change (TV wall <-> fullscreen) is marked by the glitch transition, played whole
+    if (!m_programme->mapping.empty())
     {
-        // ── Song/Part PC protocol ────────────────────────────
-        // MIDI Start (0xFA) → play, MIDI Stop (0xFC) → stop
-        // PC on song_channel → load song, PC on part_channel → jump to part
-
-        if (message.status == MIDI_START)
+        auto setup = std::find(m_mappingSetups.begin(), m_mappingSetups.end(), m_programme->mapping);
+        if (setup == m_mappingSetups.end())
         {
-            MidiCommand cmd;
-            cmd.type = MidiCommandType::PLAY;
-            cmd.complete = true;
-            m_incomingMidiCommands.push_back(cmd);
-            ofLog() << "[song_part_pc] received MIDI Start → play (counter reset)";
+            ofLogWarning("programmes") << name << ": unknown mapping " << m_programme->mapping;
         }
-        else if (message.status == MIDI_STOP)
+        else if (setup - m_mappingSetups.begin() != m_mappingSetupIdx)
         {
-            MidiCommand cmd;
-            cmd.type = MidiCommandType::STOP;
-            cmd.complete = true;
-            m_incomingMidiCommands.push_back(cmd);
-            ofLog() << "[song_part_pc] received MIDI Stop → stop";
-        }
-        else if (message.status == MIDI_PROGRAM_CHANGE && message.channel == m_songPartPcSongChannel)
-        {
-            m_loadNewSongIdx = message.value;
-            ofLog() << "[song_part_pc] received song index PC: " << message.value;
-        }
-        else if (message.status == MIDI_PROGRAM_CHANGE && message.channel == m_songPartPcPartChannel)
-        {
-            MidiCommand cmd;
-            cmd.type = MidiCommandType::JUMP_TO_PART;
-            cmd.value = message.value;
-            cmd.complete = true;
-            m_incomingMidiCommands.push_back(cmd);
-            ofLog() << "[song_part_pc] received part index PC: " << message.value;
-        }
-        else if (message.status == MIDI_TIME_CLOCK)
-        {
-            m_tickCounter.addTick();
+            m_mappingSetupIdx = setup - m_mappingSetups.begin();
+            m_reloadMappingNodesFromFile = true;
+            m_transition.start(m_fboMapping);
         }
     }
-    else
+    m_extendSource = m_programme->extend;
+    if (newSong)
     {
-        // ── Legacy protocol ──────────────────────────────────
-        // PC on ch16 → song index, PC on ch15 → command, PC on ch14 → tick data
+        // the screens are sized per song (an extended programme sizes them for the whole song): now, or
+        // with the new mapping (next frame), then again once its video is loaded
+        if (!m_reloadMappingNodesFromFile) reallocateFbos();
+        bool video = std::any_of(m_programme->layers.begin(), m_programme->layers.end(),
+                                 [](const LayerInfo& layer) { return layer.type == LayerType::MainClip; });
+        m_fbosWaitVideo = video && shownVideo() == nullptr;
+    }
+    if (isShowing()) startProgramme();
+}
 
-        if (message.channel == 16)  // Program change message
-        {
-            m_loadNewSongIdx = message.value;
-        }
-        else if (message.channel == 15) // Command message
-        {
-            if (message.value == 1)
-            {
-                MidiCommand cmd;
-                cmd.type = MidiCommandType::PLAY;
-                cmd.complete = true;
-                m_incomingMidiCommands.push_back(cmd);
-                ofLog() << "received midi command: play";
-            }
-            else if (message.value == 2)
-            {
-                // stop
-                MidiCommand cmd;
-                cmd.type = MidiCommandType::STOP;
-                cmd.complete = true;
-                m_incomingMidiCommands.push_back(cmd);
-                ofLog() << "received midi command: stop";
-            }
-            else if (message.value == 3)
-            {
-                // go to tick message
-                MidiCommand cmd;
-                cmd.type = MidiCommandType::GO_TO_TICK;
-                cmd.value = 0;
-                cmd.complete = false;
-                cmd.packetCount = 0;
-                m_incomingMidiCommands.push_back(cmd);
-                ofLog() << "received midi command: go to tick";
-            }
-        }
-        else if (message.channel == 14) // tick value message
-        {
-            if (m_incomingMidiCommands.size() <= 0) return;
-            if (m_incomingMidiCommands.back().type != MidiCommandType::GO_TO_TICK) return;
-            if (m_incomingMidiCommands.back().complete) return;
-            if (m_incomingMidiCommands.back().packetCount >= 2) return;
+//--------------------------------------------------------------
+void ofApp::prepare(const std::vector<std::string>& names)
+{
+    m_prepared = names;
+    keepMedia();
+    ofLogNotice("tontonOSC") << m_prepared.size() << " programmes prepared, " << m_media.size() << " media kept";
+}
 
-            if (m_incomingMidiCommands.back().packetCount == 0)
-            {
-                m_incomingMidiCommands.back().value = message.value;
-            }
-            else if (m_incomingMidiCommands.back().packetCount == 1)
-            {
-                m_incomingMidiCommands.back().value += 128 * message.value;
-                m_incomingMidiCommands.back().complete = true;
-            }
-            m_incomingMidiCommands.back().packetCount += 1;
+//--------------------------------------------------------------
+void ofApp::keepMedia()
+{
+    // what the prepared programmes and the one shown use: loaded once each, the rest released
+    std::set<std::string> clips, videos, shaders;
+    auto add = [&](const Programme& programme) {
+        programme.media(clips, videos);
+        programme.shaders(shaders);
+    };
+    for (auto& name : m_prepared)
+    {
+        if (auto programme = m_programmes.find(name)) add(*programme);
+    }
+    if (m_programme) add(*m_programme);
+    m_media.keep(clips, videos);
+    m_shadersToCompile.insert(shaders.begin(), shaders.end());  // already compiled: nothing to do
+}
+
+//--------------------------------------------------------------
+void ofApp::startProgramme()
+{
+    // a part starts: the clips from their start, the videos at their position (followVideos)
+    std::set<std::string> clips, videos;
+    m_programme->media(clips, videos);
+    for (auto& path : clips)
+    {
+        if (Clip* clip = m_media.clip(path)) clip->play();
+    }
+    m_media.pauseExcept(clips, videos);
+}
+
+//--------------------------------------------------------------
+void ofApp::followVideos()
+{
+    std::set<std::string> clips;
+    for (auto& layer : m_programme->layers)
+    {
+        if (layer.type == LayerType::Clips) clips.insert(layer.clips.begin(), layer.clips.end());
+        if (layer.type != LayerType::MainClip) continue;
+        VideoClipSource* video = m_media.video(layer.video);
+        if (video == nullptr) continue;
+        // from: where the part starts in the video. A loop or a jump plays the right segment again
+        float seconds = layer.fromSeconds + m_time.secondsInPart();
+        if (!video->isPlaying()) video->playVideo(seconds);
+        else video->update(seconds * 1000.0f);
+    }
+    for (auto& path : clips)
+    {
+        if (Clip* clip = m_media.clip(path)) clip->update();
+    }
+}
+
+//--------------------------------------------------------------
+void ofApp::loadMedia()
+{
+    // at least one unit of work per frame, then as many as fit in the frame budget
+    const double periodMs = 1000.0 / m_framePacer.getFps();
+    const double budgetMs = periodMs * (isShowing() ? kLoadBudgetRatioShowing : kLoadBudgetRatio);
+    const uint64_t startUs = ofGetElapsedTimeMicros();
+    bool first = true;
+    while (true)
+    {
+        double elapsedMs = (ofGetElapsedTimeMicros() - startUs) / 1000.0;
+        if (!first && (elapsedMs >= budgetMs || elapsedMs + m_lastLoadUnitMs > periodMs * kLoadOverrunRatio)) return;
+
+        uint64_t unitStartUs = ofGetElapsedTimeMicros();
+        bool worked = true;
+        if (!m_shadersToCompile.empty())
+        {
+            // one shader per unit (a compile takes 10-30 ms), then cached by the library
+            std::string name = *m_shadersToCompile.begin();
+            m_shadersToCompile.erase(m_shadersToCompile.begin());
+            if (name == "outline") m_shaderLibrary.outline();
+            else m_shaderLibrary.get(name);
         }
         else
         {
-            // clock ticks
-            m_tickCounter.addTick();
+            worked = m_media.loadNext();
         }
+        if (!worked) return;
+        first = false;
+        m_lastLoadUnitMs = (ofGetElapsedTimeMicros() - unitStartUs) / 1000.0;
+        if (m_lastLoadUnitMs > periodMs) ofLogNotice("media") << "a load step took " << m_lastLoadUnitMs << " ms (frame dropped)";
     }
-    
-    // clear consumed midi commands
-    m_incomingMidiCommands.erase(
-        remove_if(m_incomingMidiCommands.begin(), m_incomingMidiCommands.end(), isCommandConsumed),
-        m_incomingMidiCommands.end());
+}
+
+//--------------------------------------------------------------
+bool ofApp::isShowing() const
+{
+    return m_programme.has_value() && m_time.playing();
+}
+
+//--------------------------------------------------------------
+VideoClipSource* ofApp::shownVideo()
+{
+    if (!m_programme) return nullptr;
+    for (auto& layer : m_programme->layers)
+    {
+        if (layer.type == LayerType::MainClip) return m_media.video(layer.video);
+    }
+    return nullptr;
 }
 
 //--------------------------------------------------------------
@@ -1711,69 +1262,6 @@ void ofApp::dragEvent(ofDragInfo dragInfo){
 
 }
 
-//--------------------------------------------------------------
-double ofApp::getCurrentSongTimeMs()
-{
-    double msTime = 0.0;
-    if (m_songEvents.size() == 0) return msTime;
-
-    for (size_t i = 0; i < m_songEvents.size(); i++)
-    {
-        bool lastPart = (i + 1 == m_songEvents.size());
-        if (!lastPart && m_tickCounter.getTickCount() >= m_songEvents[i + 1].tick * m_ticksPerBeat)
-        {
-            // we already passed this whole part, we sum it
-            unsigned int partTicksCount = m_songEvents[i + 1].tick - m_songEvents[i].tick;
-            msTime += 1000.0 * partTicksCount / m_songEvents[i].bpm * 60.0;
-        }
-        else
-        {
-            // we are in the current part (the last part has no end: time keeps running there)
-            msTime += 1000.0 * (m_tickCounter.getTickCount() - (m_songEvents[i].tick * m_ticksPerBeat)) / m_ticksPerBeat / m_songEvents[i].bpm * 60.0;
-            break;
-        }
-    }
-    
-    if (m_isPlaying) msTime += m_latencySlider;  // take latency compensation into account
-
-    return msTime;
-}
-
-
-//--------------------------------------------------------------
-bool ofApp::isSongRunning() const
-{
-    return m_isPlaying && !m_songLoading && m_songStart == SongStart::Started;
-}
-
-//--------------------------------------------------------------
-void ofApp::cueSongStart()
-{
-    m_songStart = SongStart::WaitingTick;
-    m_songStartCueTicks = m_tickCounter.getTickCount();
-}
-
-//--------------------------------------------------------------
-void ofApp::startVideoPlayback()
-{
-    float videoStartTime = getCurrentSongTimeMs() / 1000.0;
-    if (m_videoLoaded) m_videoClipSource.playVideo(videoStartTime);
-    m_videoMultiClipSource.playVideos();
-    m_extendSource = false;
-    int currentSongPartIdx = getCurrentSongPartIdx();
-    if (currentSongPartIdx >= 0 && currentSongPartIdx < m_songEvents.size())
-    {
-        m_extendSource = m_songEvents[getCurrentSongPartIdx()].extendDisplay;
-    }
-    // m_isPlaying = true;
-}
-
-//--------------------------------------------------------------
-void ofApp::stopVideoPlayback()
-{
-    // m_videoClipSource.closeVideo();
-    m_isPlaying = false;
-}
 
 //--------------------------------------------------------------
 void ofApp::addSurface()
@@ -1851,8 +1339,9 @@ namespace
     }
 }
 
-// Sizes every source FBO from the mapping, the loaded song and the resolution caps; never during a song
-// (called at startup, on mapping changes and when a song finishes loading). Unchanged sizes are kept.
+// Sizes every source FBO from the mapping, the song shown and the resolution caps; never during a song
+// (called at startup, on mapping changes and when a song starts, then once its video is loaded).
+// Unchanged sizes are kept.
 void ofApp::reallocateFbos()
 {
     // the big image (extended mode, fullscreen): area covered by the surfaces, capped, never above the clip size
@@ -1860,17 +1349,16 @@ void ofApp::reallocateFbos()
     for (auto& surface : m_quadSurfaces) covered.growToInclude(quadFootprint(surface.getVertices()));
     float bigWidth = std::min(covered.width, kBigScreenMaxWidth);
     float bigHeight = std::min(covered.height, kBigScreenMaxHeight);
-    if (m_videoLoaded && !m_songLoading && m_videoClipSource.getWidth() > 0)
+    if (VideoClipSource* video = shownVideo())
     {
-        bigWidth = std::min(bigWidth, (float)m_videoClipSource.getWidth());
-        bigHeight = std::min(bigHeight, (float)m_videoClipSource.getHeight());
+        bigWidth = std::min(bigWidth, (float)video->getWidth());
+        bigHeight = std::min(bigHeight, (float)video->getHeight());
     }
     allocatePingPong(m_extendedFboSource, bigWidth, bigHeight);
 
-    // a song with an extended part gets TV screens sharp enough for it: the mode changes during the song,
-    // the FBO sizes don't. The GUI toggle only counts when no song is loaded (it keeps the last part's state)
-    bool extendedSong = m_songEvents.empty() && m_extendSource;
-    for (auto& event : m_songEvents) extendedSong = extendedSong || event.extendDisplay;
+    // a song with an extended programme gets TV screens sharp enough for it: the mode changes during the song,
+    // the FBO sizes don't. The GUI toggle only counts without a programme (it keeps the last one's state)
+    bool extendedSong = m_programme ? m_programmes.songExtends(m_programmeSong) : (bool)m_extendSource;
 
     m_fboSources.resize(m_quadSurfaces.size());
     std::stringstream sizes;
@@ -1905,48 +1393,3 @@ void ofApp::reallocateFbos()
                   << ", big image " << (int)bigWidth << "x" << (int)bigHeight << ", screens" << sizes.str();
 }
 
-unsigned int ofApp::getCurrentSongPartIdx()
-{
-    unsigned int totalTickCount = m_tickCounter.getTickCount();
-
-    if (m_songEvents.size() == 0) return 0;
-
-    unsigned int currentSongPart = 0;
-    for (unsigned int i = 0; i < m_songEvents.size() - 1; i++)
-    {
-        int ticksLatencyComp = round(- m_latencySlider / 1000.0 * m_ticksPerBeat * m_songEvents[i].bpm / 60.0);
-        if (totalTickCount < m_songEvents[i + 1].tick * m_ticksPerBeat + ticksLatencyComp)
-        {
-            break;
-        }
-        currentSongPart = i + 1;
-    }
-    return currentSongPart;
-}
-
-
-std::map<int, std::string> ofApp::getMidiInDevices()
-{
-    ofxMidiIn testMidiIn;
-    auto devices = testMidiIn.getInPortList();
-    std::map<int, std::string> output;
-
-    const std::regex pattern(R"((.*) (\d+$))");
-    int port = 0;
-    for (auto device : devices)
-    {
-        // FAILS TO PARSE MACOS IAC DRIVER PROPERLY
-//        std::smatch m;
-//        std::regex_search(device, m, pattern);
-//        if (m.size() != 3)
-//        {
-//            continue;
-//        }
-//        output.insert({ std::atoi(m[2].str().c_str()), m[1].str() });
-
-        output.insert({port, device});
-        port += 1;
-    }
-
-    return output;
-}

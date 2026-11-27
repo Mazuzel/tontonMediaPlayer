@@ -14,6 +14,7 @@ public:
     virtual bool isLoaded() const;
 
     virtual void play();
+    virtual void pause();
     virtual void update();
     virtual void draw(int width, int height, uint32_t fps);
     virtual void release();

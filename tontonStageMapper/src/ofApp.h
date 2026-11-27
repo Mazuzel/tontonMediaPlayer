@@ -3,25 +3,22 @@
 #include "ofMain.h"
 
 #include <deque>
-#include <functional>
-#include "ofxMidi.h"
+#include <optional>
 #include "ofxGui.h"
+#include "ofxOsc.h"
 
 #include "ofxXmlSettings.h"
 
 #include "pingpong.h"
-#include "shadersSource.h"
-#include "videoClipSource.h"
-#include "videoMultiClipSource.h"
 #include "QuadSurface.h"
 #include "Vec2.h"
 #include "Vec3.h"
-#include "songEvent.h"
-#include "tickCounter.h"
 #include "FrameProfiler.h"
 #include "FramePacer.h"
 #include "glitchTransition.h"
 #include "shaderLibrary.h"
+#include "mediaCache.h"
+#include "programme.h"
 
 #define QUAD_CORNER_HWIDTH 16
 #define TEXT_LIST_SPACING 15
@@ -29,40 +26,9 @@
 #define SCENO_VIEW_X 150
 #define SCENO_VIEW_Y 25
 
-enum MidiCommandType {
-    PLAY=0,
-    STOP=1,
-    GO_TO_TICK=2,
-    JUMP_TO_PART=3
-};
-
-enum TimecodeProtocol {
-    TIMECODE_LEGACY = 0,
-    TIMECODE_SONG_PART_PC = 1
-};
-
-struct MidiCommand {
-    MidiCommandType type;
-    unsigned int value = 0;
-    unsigned int packetCount;
-    bool complete = true;
-    bool consumed = false;
-};
-
-inline unsigned int getFirstOccurenceIndex(std::vector<std::string> vec, std::string target)
-{
-    unsigned int index = -1;
-    for (int i = 0; i < vec.size(); i++) {
-        if (vec[i] == target) {
-            index = i;
-            break;
-        }
-    }
-    return index;
-}
-
-
-class ofApp : public ofBaseApp, public ofxMidiListener {
+// Follows tlm in tontonOSC (doc/tonton-osc.md in tontonLiveMachine): /tonton/set gives the programme
+// to show, /tonton/prepare the ones to keep ready, /tonton/time where the music is.
+class ofApp : public ofBaseApp {
 
 public:
     void setup() override;
@@ -83,62 +49,56 @@ public:
     void windowResized(int w, int h) override;
     void dragEvent(ofDragInfo dragInfo) override;
     void gotMessage(ofMessage msg) override;
-    
-    // ofxMidiListener callback
-    void newMidiMessage(ofxMidiMessage& eventArgs) override;
 
     shared_ptr<ofAppBaseWindow> mappingWindow = nullptr;
 
 private:
-    void drawInScreen(int screenId, ofFbo& fbo, int currentSongPartIdx, int currentTick);
+    void drawInScreen(int screenId, ofFbo& fbo);
     void drawExtendedScreen();
     void drawDefaultShader(ofFbo& fbo, int screenId);  // bad tv noise
-    void drawLayers(const songEvent& part, float partLength, ofFbo& fbo, int screenId);
-    float getCurrentBeat();
+    void drawLayers(const Programme& programme, ofFbo& fbo, int screenId);
     void drawMappingSetup();
     void saveMappingNodes();
     void loadMappingNodes();
     void loadHwConfig();
-    void loadSetlist();
-    // song loading, spread over frames (screens show the default shader meanwhile)
     void prewarmVideoDecoding();
-    void beginSongLoad();
-    void runSongLoadSteps();
-    void finishSongLoad();
-    void reportMediaBudget();
-    bool loadSongStructure();
-    double getCurrentSongTimeMs();
-    unsigned int getCurrentSongPartIdx();
-    bool isSongRunning() const;
-    void cueSongStart();
-    void startVideoPlayback();
-    void stopVideoPlayback();
+
+    // tontonOSC
+    void receiveOsc();
+    void setProgramme(const std::string& name);
+    void prepare(const std::vector<std::string>& names);
+    void keepMedia();
+    void startProgramme();  // the programme starts: on the set, a new part, or play
+    void followVideos();
+    void loadMedia();  // a share of each frame
+    bool isShowing() const;
+    VideoClipSource* shownVideo();  // the main video of the programme shown, once loaded
+
     void addSurface();
     bool isFullscreenMode() const;
     void computeTexturePickers();
     void reallocateFbos();
     ofVec2f translateMouseCoordToMappingFbo(ofVec2f mouse);
     ofVec2f translateMappingFboCoordToScreen(ofVec2f fboCoord);
-    std::map<int, std::string> getMidiInDevices();
-    ofxMidiIn midiIn;
-    
-    // song structure and events
-    std::vector<songEvent> m_songEvents;
 
-    // internal video handlers
-    VideoClipSource m_videoClipSource;
+    ofxOscReceiver m_osc;
+    int m_oscPort = 9001;
+    std::string m_slot = "Sceno";  // the emplacement followed (case insensitive, like tlm)
+    std::string m_lastSet;  // last value received: a repeated set is ignored
+    std::vector<std::string> m_prepared;  // programmes to keep ready
+    ProgrammeLibrary m_programmes;
+    std::optional<Programme> m_programme;  // the one shown
+    std::string m_programmeSong;  // its song: the screens are sized per song
+    TontonTime m_time;
+    MediaCache m_media;
+    std::set<std::string> m_shadersToCompile;  // one per load step (10-30 ms each)
+    bool m_fbosWaitVideo = false;  // the big image waits for the size of the shown video
+
     std::vector<QuadSurface> m_quadSurfaces;
     std::vector<QuadSurface> m_texturePickers;
     std::vector<PingPong<ofFbo>> m_fboSources;  // fbo per quad for classic mode
     PingPong<ofFbo> m_extendedFboSource;  // unique fbo for extended mode
     ofFbo m_fboMapping;
-    bool m_videoLoaded;
-    
-    VideoMultiClipSource m_videoMultiClipSource;
-    std::vector<std::string> m_videoClipFiles;
-    
-    // internal shaders handlers
-    ShadersSource m_shadersSource;
     
     // mapping setup state
     bool m_setupMappingMode = false;
@@ -159,7 +119,7 @@ private:
     
     ofShader m_crtShader;  // CRT look on every screen
 
-    // song change transition, a last pass on the output image
+    // mapping change transition (TV wall <-> fullscreen), a last pass on the output image
     GlitchTransition m_transition;
 
     // shaders by name: built-ins (bad_tv, bg_*) + data/shaders
@@ -167,59 +127,16 @@ private:
     ofFbo* m_shownOutput = &m_fboMapping;  // what the output and control windows display
     bool m_isCrtShaderLoaded = false;
     
-    // setlist data and state
-    std::vector<std::string> m_setlist;
-    unsigned int m_currentSongIndex = 0;
-    unsigned int m_songSelectorToolIdx = 0;
-    
     // framerate
     unsigned int m_videoRefreshRate = 24;
     
-    // midi IO
-    unsigned int m_midiInputIdx = 0;
-    
-    // setlist
-    std::string m_songsRootDir = "songs/";  // path to directory containing songs
-    
-    TickCounter m_tickCounter;
-    unsigned short m_ticksPerBeat = 24;
-    
-    // play status
-    bool m_isPlaying = false;
+    std::string m_songsRootDir = "songs/";  // the songs and their programmes, see programme.h
 
-    // a new song shows the default shader until its first clock tick after MIDI Start: its song and part PCs
-    // arrive ahead, while the previous song still plays
-    enum class SongStart { Started, WaitingCue, WaitingTick };
-    SongStart m_songStart = SongStart::Started;
-    unsigned int m_songStartCueTicks = 0;
-    
-    // commands storage
-    int m_loadNewSongIdx = -1;
-
-    // Done: step finished; More: call it again (next unit of work); Wait: async work pending, retry next frame
-    enum class LoadStep { Done, More, Wait };
-    std::deque<std::function<LoadStep()>> m_loadSteps;
-    bool m_songLoading = false;
-    uint64_t m_songLoadStartMs = 0;
-    unsigned int m_songLoadFrames = 0;
-    unsigned int m_songLoadStepIdx = 0;
+    // media loading, spread over frames
     double m_lastLoadUnitMs = 0.0;
-    size_t m_mediaBudgetIssues = 0;  // media of the loaded song above the render budget
-    
-    // incoming midi commands
-    std::vector<MidiCommand> m_incomingMidiCommands;
-    
-    // timecode protocol
-    TimecodeProtocol m_timecodeProtocol = TIMECODE_LEGACY;
-    int m_songPartPcSongChannel = 16;  // MIDI channel (1-indexed) for song index PCs
-    int m_songPartPcPartChannel = 15;  // MIDI channel (1-indexed) for part index PCs
-    
-    // video monitoring
-    float m_measuredVideoDelayMs = 0.0;
     
     // control center GUI
     ofxPanel m_gui;
-    ofxFloatSlider m_latencySlider;
     ofxButton m_addSurfaceButton;
     ofxToggle m_extendSource;
     ofxToggle m_showTvFrame;
@@ -232,9 +149,6 @@ private:
     static ofImage silhouetteMask(const ofPixels& frame);
     
     bool m_subdividedQuads;  // keep this information in memory to avoid overwritting quad config file
-    
-    int m_previousSongPartIdx = 0;
-    
     
     std::vector<std::string> m_mappingSetups {"mono", "multi"};
     uint8_t m_mappingSetupIdx = 0;

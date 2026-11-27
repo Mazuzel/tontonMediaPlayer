@@ -27,6 +27,8 @@ namespace
 	}
 #endif
 
+	// between two frames, the wanted position moves by a frame period: more is a jump (new part, loop)
+	const float kJumpMs = 500.0f;
 	// after a start or a seek, GStreamer needs time to reach PLAYING: querying the position earlier
 	// reads garbage
 	const float kSeekSettleMs = 1000.0f;
@@ -53,12 +55,22 @@ void VideoClipSource::closeVideo() {
 	m_isPlaying = false;
 }
 
-void VideoClipSource::update(bool resync, float currentSongTimeMs, float& measuredDelayMs) {
+void VideoClipSource::update(float currentSongTimeMs) {
+
+	float duration = m_videoPlayer.getDuration();
+	bool jump = fabs(currentSongTimeMs - m_lastTimeMs) > kJumpMs;
+	m_lastTimeMs = currentSongTimeMs;
+	if (jump && duration > 0.0)
+	{
+		m_fineSeeks = 0;
+		seekTo(currentSongTimeMs, duration);
+		m_videoPlayer.update();
+		return;
+	}
 
 	if (currentSongTimeMs >= m_nextSyncCheckMs)
 	{
 		float pct = m_videoPlayer.getPosition();
-		float duration = m_videoPlayer.getDuration();
 		if (pct < 0.0 || pct > 1.0 || duration <= 0.0)
 		{
 			m_nextSyncCheckMs = currentSongTimeMs + 500.0;  // position not available yet
@@ -66,7 +78,7 @@ void VideoClipSource::update(bool resync, float currentSongTimeMs, float& measur
 			return;
 		}
 		float videoTimeMs = 1000.0 * pct * duration;
-		measuredDelayMs = videoTimeMs - currentSongTimeMs;
+		float measuredDelayMs = videoTimeMs - currentSongTimeMs;
 		m_nextSyncCheckMs = currentSongTimeMs + kSyncCheckIntervalMs;
 
 		bool settling = m_seekPending;
@@ -81,7 +93,7 @@ void VideoClipSource::update(bool resync, float currentSongTimeMs, float& measur
 		// per call, a seek 3-4 ms. Both clocks (video and MIDI) follow real time, so once the seek
 		// lead is learned, corrections are rare
 		float tolerance = settling && m_fineSeeks < kMaxFineSeeks ? kFineToleranceMs : kDriftToleranceMs;
-		if (resync && fabs(measuredDelayMs) > tolerance && currentSongTimeMs < 1000.0 * duration)
+		if (fabs(measuredDelayMs) > tolerance && currentSongTimeMs < 1000.0 * duration)
 		{
 			m_fineSeeks = settling ? m_fineSeeks + 1 : 0;
 			ofLog() << "video sync off by " << measuredDelayMs << " ms, seeking (lead " << m_seekLeadMs << " ms)";
@@ -128,6 +140,7 @@ std::string VideoClipSource::budgetIssue() const {
 void VideoClipSource::playVideo(float initTime) {
 	float duration = m_videoPlayer.getDuration();
 	m_videoPlayer.play();
+	m_videoPlayer.setPaused(false);
 	m_fineSeeks = 0;
 	if (duration > 0.0)
 	{
@@ -137,7 +150,13 @@ void VideoClipSource::playVideo(float initTime) {
 	{
 		m_nextSyncCheckMs = initTime * 1000.0 + kSeekSettleMs;  // ms, like the song time it is compared to
 	}
+	m_lastTimeMs = initTime * 1000.0;
 	m_isPlaying = true;
+}
+
+void VideoClipSource::pause() {
+	if (m_isPlaying) m_videoPlayer.setPaused(true);
+	m_isPlaying = false;
 }
 
 // No need to take care of fbo.begin() and fbo.end() here.
