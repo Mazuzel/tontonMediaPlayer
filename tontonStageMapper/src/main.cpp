@@ -2,6 +2,7 @@
 #include "ofApp.h"
 #include "ofAppGLFWWindow.h"
 #include "ofxXmlSettings.h"
+#include "bundle.h"
 #ifdef TARGET_LINUX
 #include <GLFW/glfw3.h>
 #endif
@@ -69,22 +70,18 @@ int main() {
     settings.glVersionMajor = 3;
     settings.glVersionMinor = 2;
 
-    // Load settings.xml from the directory next to the binary
-    // On macOS, go up 3 levels from Contents/MacOS/ to the directory holding the .app
-    std::string settingsDir = ofFilePath::getCurrentExeDir();
-#ifdef TARGET_OSX
-    settingsDir += "../../../";
-#endif
-    std::string settingsPath = settingsDir + "settings.xml";
+    // the settings: in the stage bundle ($TONTON_BUNDLE), else next to the binary (bundle.h)
+    std::string settingsPath = bundle::settingsPath();
     ofxXmlSettings xmlSettings;
     if (!xmlSettings.load(settingsPath)) {
-        ofLogError() << "Could not load settings.xml from " << settingsPath;
+        ofLogError() << "Could not load the settings from " << settingsPath;
     } else {
-        ofLogNotice() << "Loaded settings.xml from: " << settingsPath;
+        ofLogNotice() << "Loaded the settings from: " << settingsPath;
     }
 
-    // Optionally set the data path root if specified in settings.xml
-    std::string dataDir = xmlSettings.getValue("settings:data_dir", "");
+    // the data path root: the bundle's data/, else data_dir of settings.xml (if any)
+    std::string dataDir = bundle::dataDir();
+    if (dataDir.empty()) dataDir = xmlSettings.getValue("settings:data_dir", "");
     if (!dataDir.empty()) {
         ofSetDataPathRoot(dataDir);
         ofLogNotice() << "Data path root set to: " << dataDir;

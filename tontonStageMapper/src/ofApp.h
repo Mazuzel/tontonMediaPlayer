@@ -158,9 +158,9 @@ private:
     // optional controls display
     bool m_showControls = true;
 
-    // frame timings ('p' key or <profiling>1</profiling> in settings.xml)
+    // frame timings ('p' key or <profiling>1</profiling> in the settings)
     FrameProfiler m_profiler;
 
-    // frame rate cap (<render_fps> in settings.xml, default 24)
+    // frame rate cap (<render_fps> in the settings, default 24)
     FramePacer m_framePacer;
 };

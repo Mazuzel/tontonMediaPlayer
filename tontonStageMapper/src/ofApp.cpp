@@ -7,6 +7,7 @@
 
 #include "color.h"
 #include "VideoPlayerCloser.h"
+#include "bundle.h"
 #include "crtShader.h"
 #include "glitchTransition.h"
 #include "mediaBudget.h"
@@ -729,14 +730,7 @@ void ofApp::loadMappingNodes()
 void ofApp::loadHwConfig() {
     ofxXmlSettings settings;
 
-    // Load settings.xml from the directory next to the binary
-    // On macOS, go up 3 levels from Contents/MacOS/ to the directory holding the .app
-    std::string settingsDir = ofFilePath::getCurrentExeDir();
-#ifdef TARGET_OSX
-    settingsDir += "../../../";
-#endif
-    std::string settingsPath = settingsDir + "settings.xml";
-    
+    std::string settingsPath = bundle::settingsPath();  // in the stage bundle, else next to the binary
     if (settings.load(settingsPath)) {
         settings.pushTag("settings");
 
@@ -777,7 +771,7 @@ void ofApp::loadHwConfig() {
 
     }
     else {
-        ofLogError() << "settings.xml not found, using default hw config";
+        ofLogError() << settingsPath << " not found, using default hw config";
     }
 }
 

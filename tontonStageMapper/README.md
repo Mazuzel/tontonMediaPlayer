@@ -28,11 +28,14 @@ profile: the video latency is compensated there, and only there.
 
 In the parts of the tlm songs: `part('Verse', 8, { MC: 'D11', Sceno: 'Legume/Verse' }, …)`.
 
-`settings.xml` (next to the binary):
+The settings are in the stage bundle shared with tlm and Ultra Pate: with `TONTON_BUNDLE` set (its
+root, holding `.tonton-bundle`), they are `$TONTON_BUNDLE/data/stage_mapper.xml` and the data folder is
+`$TONTON_BUNDLE/data/` (songs, mappings, shaders). Without it: `settings.xml` next to the binary, and its
+`data_dir` (see `src/bundle.h`).
 - `osc_port`: the UDP port to listen on (the `address` of `[followers.StageMapper]` in tlm), default 9001
 - `osc_slot`: the slot followed, default `Sceno`
-- `data_dir`, `songs_root_dir` (default `songs/`), `render_fps`, `profiling`, `show_video_window`,
-  `mapping_setups`
+- `songs_root_dir` (default `songs/`), `render_fps`, `profiling`, `show_video_window`, `window_pos_*`,
+  `mapping_setups`; `data_dir` only in `settings.xml`
 
 ## Programmes
 
