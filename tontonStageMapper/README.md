@@ -18,7 +18,8 @@ the jumps and the loops. Stage Mapper knows none of them: it shows **programmes*
   once chosen). Their media are loaded in the background, a share of each frame, and the media no
   programme of the list uses are released: a part change loads nothing. The programme shown, when left
   out of the list, is dropped: a song without programmes shows the static noise.
-- `/tonton/time <playing> <bpm> <part> <beat> <length>`: where the music is. The layers count their beats
+- `/tonton/time <playing> <bpm> <part> <beat> <length> <start>`: where the music is (`start`: where the
+  part starts in the song, in seconds). The layers count their beats
   from the start of the part (a new part number: a new part, a loop lap, a jump). Stopped, or no message
   from tlm for 5 s: static noise (`bad_tv`).
 
@@ -45,7 +46,7 @@ song folder.
         <group name="bros" files="refrain_musk,refrain_bezos,refrain_trump"/>
     </groups>
     <programme name="Verse" extend="1">
-        <layer type="clip" from="64.5"/>
+        <layer type="clip"/>
         <layer type="shader" name="bg_stripes"/>
         <layer type="clips" files="bros,lasers_cut" fit="contain" size="0.85" motion="bounce" outline="punk"/>
         <layer type="shader" name="bg_strobe" blend="add" start="16"/>
@@ -56,6 +57,8 @@ song folder.
 - `mapping` (on `<programmes>` or a `<programme>`): the mapping setup, `mono` (fullscreen) or `multi` (TV
   wall). A change plays the glitch transition.
 - `extend="1"`: one image spread over all the screens of the wall.
+- `offset` (on `<programmes>`, seconds, 0 by default): where the song starts in its video, for the clip
+  layers without `from`.
 - A programme is a stack of layers, drawn in order into every screen (each TV of the wall, or the
   fullscreen surface). Nothing shown on a screen at some moment: static noise.
 
@@ -63,10 +66,12 @@ song folder.
 
 - `type`: `shader`, `clips` (image sequences / videos of `clips/`, one per screen), `clip` (a video of the
   song, `clip/clip.mp4` by default)
-- `file` (clip): another video of the song folder; `from` (clip): where the part starts in the video, in
-  seconds. Each part sets its own: the video only plays on without a seek when it already is there (the
-  `from` of the part before plus its duration). A loop or a jump plays the right segment again; the video
-  is kept on time (seeks when it drifts)
+- `file` (clip): another video of the song folder. Without `from`, the video follows the song: it is at
+  the time in the song (the song played in order, as its stems, given by tlm) plus `offset`. A video made
+  on the song's audio needs nothing else, a loop or a jump plays the right segment again.
+- `from` (clip): where the part starts in the video, in seconds, whatever its place in the song: to loop
+  a bit of a short video, or show again a segment elsewhere. The video only plays on without a seek
+  into the next part when it already is there. The video is kept on time (seeks when it drifts)
 - `name` (shader): built-in `bad_tv`, `bg_pulse`, `bg_strobe`, `bg_stripes`, `bg_tv_glow`, `bg_grime`, or a
   `data/shaders/<name>.frag`. A built-in wins over a data file of the same name.
   Uniforms: `resolution`, `time` (seconds since the start), `beat` (beats since the start), `bpm`, `screenId`

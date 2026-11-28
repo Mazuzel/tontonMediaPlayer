@@ -24,7 +24,7 @@ void Programme::shaders(std::set<std::string>& names) const
 
 namespace
 {
-    LayerInfo parseLayer(const ofXml& xml, const std::string& songDir, const ClipGroups& groups)
+    LayerInfo parseLayer(const ofXml& xml, const std::string& songDir, const ClipGroups& groups, float songOffset)
     {
         auto attribute = [&](const char* name) { return xml.getAttribute(name).getValue(); };
         auto number = [&](const char* name, float defaultValue) {
@@ -37,7 +37,8 @@ namespace
         for (auto& file : expandClipGroups(attribute("files"), groups)) layer.clips.push_back(songDir + "clips/" + file);
         std::string video = attribute("file");
         layer.video = songDir + (video.empty() ? "clip/clip.mp4" : video);
-        layer.fromSeconds = number("from", 0.0f);
+        layer.followSong = attribute("from").empty();
+        layer.fromSeconds = layer.followSong ? songOffset : number("from", 0.0f);
         layer.fps = number("fps", 6);
         layer.reaffectEvery = parseBeats(attribute("reaffect"), 0.0f);
         layer.size = number("size", 1.0f);
@@ -75,6 +76,8 @@ ProgrammeLibrary::SongFile* ProgrammeLibrary::load(const std::string& song)
     }
     ofXml root = xml.getChild("programmes");
     std::string songMapping = root.getAttribute("mapping").getValue();
+    std::string offset = root.getAttribute("offset").getValue();
+    float songOffset = offset.empty() ? 0.0f : ofToFloat(offset);
     ClipGroups groups;
     for (auto& group : root.getChild("groups").getChildren("group"))
     {
@@ -94,7 +97,7 @@ ProgrammeLibrary::SongFile* ProgrammeLibrary::load(const std::string& song)
         programme.mapping = mapping.empty() ? songMapping : mapping;
         programme.extend = element.getAttribute("extend").getValue() == "1";
         programme.version = file.version;
-        for (auto& layer : element.getChildren("layer")) programme.layers.push_back(parseLayer(layer, songDir, groups));
+        for (auto& layer : element.getChildren("layer")) programme.layers.push_back(parseLayer(layer, songDir, groups, songOffset));
         if (file.programmes.count(programme.name)) ofLogWarning("programmes") << "twice in " << path << ": " << programme.name;
         file.programmes[programme.name] = programme;
     }
@@ -135,8 +138,9 @@ bool ProgrammeLibrary::songExtends(const std::string& song)
     return false;
 }
 
-void TontonTime::receive(bool playing, float bpm, int part, float beat, float length, double now)
+void TontonTime::receive(bool playing, float bpm, int part, float beat, float length, float start, double now)
 {
+    m_rxStart = start;
     m_rxPlaying = playing;
     m_rxBpm = bpm;
     m_rxPart = part;
@@ -171,5 +175,6 @@ void TontonTime::update(double now)
     }
     m_bpm = m_rxBpm;
     m_length = m_rxLength;
+    m_start = m_rxStart;
     m_beatInPart = beat;
 }

@@ -24,7 +24,8 @@ struct LayerInfo
     std::string shader;             // shader: built-in (bg_*) or data/shaders/<name>.frag
     std::vector<std::string> clips; // clips: paths of the clips (songs/<Song>/clips/<file>), spread over the screens
     std::string video;              // clip: path of the video (songs/<Song>/clip/clip.mp4 by default)
-    float fromSeconds = 0.0f;       // clip: position in the video at the start of the part
+    float fromSeconds = 0.0f;       // clip: position in the video at the start of the part, or with
+    bool followSong = true;         // no "from": the time in the song (+ the song's offset, in fromSeconds)
     uint32_t fps = 6;               // clips: image sequence rate
     float reaffectEvery = 0;        // clips: beats between rotations of the clips over the screens (0: never)
     LayerFit fit = LayerFit::Cover; // clips / clip: fill the screen (cropped), "contain": whole image (cut-out

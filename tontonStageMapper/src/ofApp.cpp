@@ -850,7 +850,8 @@ void ofApp::receiveOsc()
         }
         else if (address == "/tonton/time" && count >= 5)
         {
-            m_time.receive(number(0) != 0, number(1), (int)number(2), number(3), number(4), now());
+            // the start of the part in the song came later: 0 from an older tlm
+            m_time.receive(number(0) != 0, number(1), (int)number(2), number(3), number(4), count >= 6 ? number(5) : 0.0f, now());
         }
     }
 }
@@ -953,8 +954,8 @@ void ofApp::followVideos()
         if (layer.type != LayerType::MainClip) continue;
         VideoClipSource* video = m_media.video(layer.video);
         if (video == nullptr) continue;
-        // from: where the part starts in the video. A loop or a jump plays the right segment again
-        float seconds = layer.fromSeconds + m_time.secondsInPart();
+        // where the part starts in the video: from, or the song's time. A loop or a jump plays the right segment again
+        float seconds = layer.fromSeconds + (layer.followSong ? m_time.partStartInSong() : 0.0f) + m_time.secondsInPart();
         if (!video->isPlaying()) video->playVideo(seconds);
         else video->update(seconds * 1000.0f);
     }
