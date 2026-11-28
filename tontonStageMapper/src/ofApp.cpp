@@ -830,9 +830,14 @@ void ofApp::receiveOsc()
 
         if (address == "/tonton/set" && ourSlot && count == 2)
         {
-            // applied when it differs from the last value received: the repeats don't undo a change made here
+            // applied when it differs from the last value received: the repeats don't undo a change made here,
+            // unless its programmes.xml was edited meanwhile (the edit shows within the 2 s of the next repeat)
             std::string value = text(1);
-            if (value == m_lastSet) continue;
+            if (value == m_lastSet)
+            {
+                auto programme = m_programmes.find(value);
+                if (!programme || (m_programme && programme->version == m_programme->version)) continue;
+            }
             m_lastSet = value;
             setProgramme(value);
         }

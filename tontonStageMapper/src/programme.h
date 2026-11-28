@@ -32,6 +32,7 @@ struct Programme
     std::string mapping;  // empty: keep the current one
     bool extend = false;
     std::vector<LayerInfo> layers;
+    int version = 0;  // changes each time its programmes.xml is read
 
     // what it shows: clips (image sequences, small videos) and main videos
     void media(std::set<std::string>& clips, std::set<std::string>& videos) const;
@@ -54,6 +55,7 @@ private:
     struct SongFile
     {
         std::filesystem::file_time_type modified;
+        int version = 0;
         std::map<std::string, Programme> programmes;
     };
     SongFile* load(const std::string& song);
@@ -61,6 +63,7 @@ private:
     std::string m_root = "songs/";
     std::map<std::string, SongFile> m_songs;
     std::set<std::string> m_warned;
+    int m_reads = 0;
 };
 
 // The music as tlm describes it in /tonton/time, extrapolated between two messages

@@ -83,6 +83,7 @@ ProgrammeLibrary::SongFile* ProgrammeLibrary::load(const std::string& song)
 
     SongFile file;
     file.modified = modified;
+    file.version = ++m_reads;
     std::string songDir = m_root + song + "/";
     for (auto& element : root.getChildren("programme"))
     {
@@ -92,6 +93,7 @@ ProgrammeLibrary::SongFile* ProgrammeLibrary::load(const std::string& song)
         std::string mapping = element.getAttribute("mapping").getValue();
         programme.mapping = mapping.empty() ? songMapping : mapping;
         programme.extend = element.getAttribute("extend").getValue() == "1";
+        programme.version = file.version;
         for (auto& layer : element.getChildren("layer")) programme.layers.push_back(parseLayer(layer, songDir, groups));
         if (file.programmes.count(programme.name)) ofLogWarning("programmes") << "twice in " << path << ": " << programme.name;
         file.programmes[programme.name] = programme;

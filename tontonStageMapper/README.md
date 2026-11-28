@@ -12,7 +12,8 @@ Stage Mapper follows tontonLiveMachine (tlm) in OSC over UDP, with the tontonOSC
 the jumps and the loops. Stage Mapper knows none of them: it shows **programmes**, by name.
 
 - `/tonton/set Sceno <programme>`: show this programme (when it differs from the last value received; the
-  message is repeated every 2 s). An unknown programme is reported once, the current one stays.
+  message is repeated every 2 s). An unknown programme is reported once, the current one stays. An edited
+  `programmes.xml` is read again at the next message: the programme shown takes the edit within 2 s.
 - `/tonton/prepare Sceno <programme>...`: the programmes coming soon (the current song, and the next one
   once chosen). Their media are loaded in the background, a share of each frame, and the media no
   programme of the list uses are released: a part change loads nothing. The programme shown, when left
@@ -63,7 +64,9 @@ song folder.
 - `type`: `shader`, `clips` (image sequences / videos of `clips/`, one per screen), `clip` (a video of the
   song, `clip/clip.mp4` by default)
 - `file` (clip): another video of the song folder; `from` (clip): where the part starts in the video, in
-  seconds. A loop or a jump plays the right segment again; the video is kept on time (seeks when it drifts)
+  seconds. Each part sets its own: the video only plays on without a seek when it already is there (the
+  `from` of the part before plus its duration). A loop or a jump plays the right segment again; the video
+  is kept on time (seeks when it drifts)
 - `name` (shader): built-in `bad_tv`, `bg_pulse`, `bg_strobe`, `bg_stripes`, `bg_tv_glow`, `bg_grime`, or a
   `data/shaders/<name>.frag`. A built-in wins over a data file of the same name.
   Uniforms: `resolution`, `time` (seconds since the start), `beat` (beats since the start), `bpm`, `screenId`
