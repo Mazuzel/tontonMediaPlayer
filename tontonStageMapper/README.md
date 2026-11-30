@@ -118,3 +118,65 @@ Place the project in `OF_ROOT/apps/myApps/` (or set `OF_ROOT` in `config.make`),
 make -j$(nproc)
 make RunRelease
 ```
+
+## Run
+
+```
+tools/run.sh
+```
+
+Starts `bin/tontonStageMapper` from `bin/`. On a healthy system it only launches the app; when the
+jxrlib breakage below is there, it applies the workaround by itself and says so in the console.
+Use it on stage: a system update can bring the breakage back.
+
+## Troubleshooting
+
+### `libjxrglue.so.0: cannot open shared object file`
+
+Not a bug in the app: FreeImage (openFrameworks loads images with it) needs `libjxrglue.so.0`, from
+`jxrlib`. Since jxrlib 1.4.4 (Arch/CachyOS, 2026-10), the package ships `libjxrglue.so` and
+`libjpegxr.so` without their versioned names, and `libjxrglue.so` no longer declares that it needs
+`libjpegxr.so`. Check with `ldd bin/tontonStageMapper | grep 'not found'`.
+
+**Workaround** (what `tools/run.sh` does, for one launch, nothing changed on the system):
+
+```
+mkdir -p ~/.cache/tontonStageMapper/lib
+ln -sfn /usr/lib/libjxrglue.so ~/.cache/tontonStageMapper/lib/libjxrglue.so.0
+cd bin
+LD_LIBRARY_PATH=$HOME/.cache/tontonStageMapper/lib LD_PRELOAD=/usr/lib/libjpegxr.so ./tontonStageMapper
+```
+
+- the link gives the name FreeImage asks for; `LD_LIBRARY_PATH` tells the loader to look in that
+  folder too, only for this command;
+- `LD_PRELOAD` loads `libjpegxr.so` first, since `libjxrglue.so` uses it without declaring it.
+
+**Fix** (applied on the stage laptop on 2026-11-30: jxrlib 1.4.3, held): go back to jxrlib 1.4.3,
+which ships the versioned names, and hold it. Only FreeImage depends on jxrlib (FreeImage itself
+comes from the AUR, it left the official repos), so holding it back affects nothing else.
+Rebuilding FreeImage against 1.4.4+ would keep the undeclared `libjpegxr` dependency, so it is not
+the better path.
+
+1. Install the old package from pacman's cache. `-U` installs a package file, whatever its version
+   (it is not a removal: that is `-R`); pacman warns that it is downgrading and replaces 1.4.x by
+   1.4.3, FreeImage stays installed:
+
+   ```
+   sudo pacman -U /var/cache/pacman/pkg/jxrlib-1.4.3-1.1-x86_64_v3.pkg.tar.zst
+   ```
+
+   If the cached package is gone: `downgrade jxrlib` (AUR `downgrade`), or `pacman -U` with the
+   package URL from the Arch Linux Archive (`https://archive.archlinux.org/packages/j/jxrlib/`).
+
+2. Hold it, or the next `pacman -Syu` (or `paru`/`yay`) brings the broken release back. In
+   `/etc/pacman.conf`, section `[options]`, add `jxrlib` to the `IgnorePkg` line. There is only one
+   such line: if it already lists packages, append to it (space separated) rather than adding a
+   second one, e.g. `IgnorePkg = some-package jxrlib`. Each update then says
+   `warning: jxrlib: ignoring package upgrade (1.4.3-1.1 => …)`, a reminder that it is held.
+
+3. Check: `ldd bin/tontonStageMapper | grep jxr` shows `libjxrglue.so.0 => /usr/lib/libjxrglue.so.0`.
+
+The hold means jxrlib gets no updates (low stakes: only FreeImage uses it, for JPEG XR images the
+app never loads). Once a jxrlib release ships `libjxrglue.so.0` again, remove `jxrlib` from
+`IgnorePkg` and update as usual. Keep launching with `tools/run.sh` either way: if an update
+breaks it again, it falls back to the workaround above by itself.
