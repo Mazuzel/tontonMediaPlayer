@@ -7,7 +7,7 @@
 #   - image sequences (clips/<name>/): at most 400x400, JPEG quality 90; PNG only when an image
 #     really uses transparency. JPEG decodes ~20x faster than the original RGBA PNGs.
 #   - sub-clip videos (clips/*.mp4): at most 400x400
-#   - main clip (clip/clip.mp4): at most 1920x1080
+#   - main clip (clip/clip.mp4): at most 1600x900
 #   - videos: no audio track. Within size and at most 30 fps: audio dropped only, no re-encode.
 #     Otherwise re-encoded: H.264, 24 fps if the source was faster, one keyframe per second (fast seeks)
 # Never upscales. Requires ffmpeg and ImageMagick 7 (magick).
@@ -15,8 +15,8 @@
 set -euo pipefail
 
 TV_MAX=400
-BIG_MAX_W=1920
-BIG_MAX_H=1080
+BIG_MAX_W=1600
+BIG_MAX_H=900
 MAX_FPS=24          # render budget
 MAX_SOURCE_FPS=30   # sources up to this rate are kept as they are
 

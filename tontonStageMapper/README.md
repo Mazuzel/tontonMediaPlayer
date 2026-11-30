@@ -102,13 +102,44 @@ The app renders at 24 fps and sizes its buffers from where media are shown; medi
 only cost loading time and memory:
 
 - images and videos shown in the TV wall screens: at most 400x400
-- main clip (`clip/clip.mp4`): at most 1920x1080
+- main clip (`clip/clip.mp4`): at most 1600x900 (standard 16:9, below the projector's 1920x1080: the
+  mapping never uses the whole projected image, so more pixels would not reach the screen)
 - videos: at most 30 fps (rendered at 24), no audio track
 - image sequences: JPEG unless an image really uses transparency (decodes ~20x faster than PNG)
 
 Media above budget are listed in the console when they load. `tools/prepare_media.sh <song_dir>
 <output_dir>` writes a copy of a song's `clips/` and `clip/` within budget, without touching the
 originals (requires ffmpeg and ImageMagick 7).
+
+### Exporting a new clip
+
+Every compression step loses quality, so a clip should be compressed once, from the edit, straight
+to the budget. Re-encoding an mp4 that is already compressed either grows the file or degrades it
+(tried in 2026-11: crf 20 on the existing clips gave bigger files at the same quality).
+
+1. **Edit at the target settings**: 24 fps timeline (the render rate; 25 or 30 are accepted but
+   never converted, which would judder), 16:9 when the clip fills the screen. Start the clip at the
+   start of the song: it then follows the song without any `from` (see Programmes).
+2. **Export a master** from the editor in a lossless or intra-frame codec (ProRes, DNxHR, FFV1), or
+   directly in H.264 if the editor offers the settings of step 3. Keep the master outside the
+   bundle: it is the source for any later re-encode.
+3. **Encode the bundle clip** from that master:
+
+   ```
+   ffmpeg -i master.mov -an \
+     -vf "scale='min(1600,iw)':'min(900,ih)':force_original_aspect_ratio=decrease:force_divisible_by=2" \
+     -c:v libx264 -preset slow -crf 20 -pix_fmt yuv420p -g 24 -movflags +faststart clip.mp4
+   ```
+
+   - fits within 1600x900, keeps the aspect ratio, never upscales (a smaller edit stays as is);
+   - `-crf 20`: constant quality, the bitrate follows the content (no target bitrate to guess);
+     raise it (22–24) only for a clip that turns out heavy and is never seen up close;
+   - `-g 24`: one keyframe per second (set it to the frame rate), so jumps in the song seek fast;
+   - `-an`: no audio track (the sound comes from tlm); `-pix_fmt yuv420p`: what the decoder expects.
+4. **Check**: load the song in the app; a clip above budget is reported in the console.
+
+Grain, noise and constant camera shake are what cost the most bitrate. When a look can be made live by
+a shader of the app (CRT, noise…), leave it out of the export.
 
 ## Build
 

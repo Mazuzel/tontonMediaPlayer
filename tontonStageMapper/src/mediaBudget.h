@@ -7,8 +7,10 @@
 namespace MediaBudget
 {
     const float kTvScreenMaxSize = 400.0f;       // sub-clips and image sequences (TV wall screens)
-    const float kBigScreenMaxWidth = 1920.0f;    // main clip (fullscreen, extended mode)
-    const float kBigScreenMaxHeight = 1080.0f;
+    // main clip (fullscreen, extended mode): 1600x900, standard 16:9 below the projector's 1920x1080, since
+    // the mapping never uses the whole projected image (keystone, lost edges)
+    const float kBigScreenMaxWidth = 1600.0f;
+    const float kBigScreenMaxHeight = 900.0f;
     const float kMaxSourceFps = 30.0f;           // rendered at 24 fps; faster sources waste decoding
 
     // empty when the video is within budget
