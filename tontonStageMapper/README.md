@@ -28,7 +28,7 @@ profile: the video latency is compensated there, and only there.
 
 In the parts of the tlm songs: `part('Verse', 8, { MC: 'D11', Sceno: 'Legume/Verse' }, …)`.
 
-The settings are in the stage bundle shared with tlm and Ultra Pate: with `TONTON_BUNDLE` set (its
+The settings are in the stage bundle shared with tlm and Patch Grid: with `TONTON_BUNDLE` set (its
 root, holding `.tonton-bundle`), they are `$TONTON_BUNDLE/data/stage_mapper.xml` and the data folder is
 `$TONTON_BUNDLE/data/` (songs, mappings, shaders). Without it: `settings.xml` next to the binary, and its
 `data_dir` (see `src/bundle.h`).
@@ -159,6 +159,21 @@ tools/run.sh
 Starts `bin/tontonStageMapper` from `bin/`. On a healthy system it only launches the app; when the
 jxrlib breakage below is there, it applies the workaround by itself and says so in the console.
 Use it on stage: a system update can bring the breakage back.
+
+## Archiving (backup)
+
+```
+./archive.sh                                 # into ~/Archives/tontonStageMapper/
+ARCHIVE_DIR=/path/to/nas ./archive.sh
+./archive.sh --help                          # options: -o DIR, --dirty, --no-build, --no-history, -f
+```
+
+Same script as tontonLiveMachine and tontonPatchGrid (settings in `.archive.conf`, version in
+`VERSION`). Each dated archive holds the sources tracked by git, the build (`make -j2`, then
+`bin/tontonStageMapper` with this README), the git history in one file (`git clone <…>_history.bundle`),
+an `INFO.txt` and SHA-256 sums. It refuses uncommitted changes (`--dirty` to include them) and an
+archive of the same day and version (`-f` to replace it). The stage bundle (`~/MJP`: songs, mappings,
+shaders, settings) and openFrameworks are not in the repository, so not archived here.
 
 ## Troubleshooting
 

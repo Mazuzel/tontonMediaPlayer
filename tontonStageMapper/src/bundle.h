@@ -4,7 +4,7 @@
 
 #include <cstdlib>
 
-// The stage bundle, shared with tontonLiveMachine and Ultra Pate: the folder named by $TONTON_BUNDLE
+// The stage bundle, shared with tontonLiveMachine and Patch Grid: the folder named by $TONTON_BUNDLE
 // (marked by a .tonton-bundle file). Its data/ holds the songs, the mappings and the settings of the
 // app (stage_mapper.xml). Without $TONTON_BUNDLE: settings.xml next to the binary, and its data_dir.
 namespace bundle
