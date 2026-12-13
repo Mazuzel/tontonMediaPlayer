@@ -1,0 +1,120 @@
+{
+  "format": "tontonPatchGrid.rack",
+  "version": 1,
+  "name": "Set live 2026",
+  "rows": [
+    {
+      "id": "row-keys",
+      "name": "Claviers",
+      "input": { "type": "midi", "channels": 1, "channel": 1 },
+      "midiChannel": 1,
+      "relayProgramChange": false,
+      "slots": [
+        {
+          "index": 0,
+          "plugin": {
+            "format": "VST3",
+            "name": "Surge XT",
+            "uid": "5F3A1234",
+            "identifier": "/usr/lib/vst3/Surge XT.vst3"
+          }
+        },
+        {
+          "index": 1,
+          "plugin": {
+            "format": "LV2",
+            "name": "Dragonfly Hall Reverb",
+            "uid": "urn:dragonfly:hall",
+            "identifier": "http://michaelwillis.github.io/dragonfly-reverb/hall"
+          }
+        },
+        { "index": 2, "plugin": null },
+        { "index": 3, "plugin": null },
+        { "index": 4, "plugin": null }
+      ],
+      "states": [
+        {
+          "id": "clean",
+          "name": "Clean",
+          "recall": "params",
+          "slots": [
+            {
+              "index": 0,
+              "bypassed": false,
+              "params": [
+                { "index": 0, "name": "Gain", "value": 0.35 },
+                { "index": 1, "name": "Master", "value": 0.70 }
+              ],
+              "opaqueState": null
+            }
+          ]
+        },
+        {
+          "id": "lead-patch",
+          "name": "Lead (patch Surge)",
+          "recall": "opaque",
+          "slots": [
+            {
+              "index": 0,
+              "bypassed": false,
+              "params": [],
+              "opaqueState": "U3VyZ2VQYXRjaA=="
+            }
+          ]
+        }
+      ],
+      "activeState": "clean",
+      "output": { "channel": 1, "channels": 1 },
+      "mix": {
+        "live": { "volumeDb": 0.0, "pan": 0.0 },
+        "rehearsal": { "volumeDb": -3.0, "pan": -0.3 }
+      }
+    },
+    {
+      "id": "row-guitar",
+      "name": "Guitare",
+      "input": { "type": "audio", "channels": 1, "channel": 3 },
+      "midiChannel": 2,
+      "relayProgramChange": false,
+      "slots": [
+        {
+          "index": 0,
+          "plugin": {
+            "format": "VST3",
+            "name": "Neural Amp Modeler",
+            "uid": "A1B2C3D4",
+            "identifier": "/usr/lib/vst3/NeuralAmpModeler.vst3"
+          }
+        },
+        { "index": 1, "plugin": null },
+        { "index": 2, "plugin": null },
+        { "index": 3, "plugin": null },
+        { "index": 4, "plugin": null }
+      ],
+      "states": [
+        {
+          "id": "rhythm",
+          "name": "Rhythm",
+          "recall": "params",
+          "slots": [
+            {
+              "index": 0,
+              "bypassed": false,
+              "params": [
+                { "index": 0, "name": "Gain", "value": 0.55 }
+              ],
+              "opaqueState": null
+            }
+          ]
+        }
+      ],
+      "activeState": "rhythm",
+      "output": { "channel": 2, "channels": 1 },
+      "mix": {
+        "live": { "volumeDb": 0.0, "pan": 0.0 },
+        "rehearsal": { "volumeDb": -6.0, "pan": 0.3 }
+      }
+    }
+  ],
+  "rehearsal": { "output": { "channel": 1, "channels": 2 } }
+}
