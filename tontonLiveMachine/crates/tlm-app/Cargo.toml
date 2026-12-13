@@ -1,0 +1,28 @@
+[package]
+name = "tlm-app"
+description = "Ligne de commande tontonLiveMachine."
+version.workspace = true
+edition.workspace = true
+
+[[bin]]
+name = "tlm"
+path = "src/main.rs"
+
+[dependencies]
+tlm-core.workspace = true
+tlm-project.workspace = true
+tlm-host-jack.workspace = true
+tlm-strudel.workspace = true
+ctrlc.workspace = true
+anyhow.workspace = true
+clap.workspace = true
+hound.workspace = true
+rtrb.workspace = true
+serde.workspace = true
+toml.workspace = true
+serde_json.workspace = true
+ratatui.workspace = true
+arboard.workspace = true
+
+[dev-dependencies]
+claxon.workspace = true

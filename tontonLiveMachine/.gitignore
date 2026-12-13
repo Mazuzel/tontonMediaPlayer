@@ -1,0 +1,7 @@
+/target
+*.geany
+*.dtprj
+*.mcprj
+/data
+__pycache__/
+/.ref

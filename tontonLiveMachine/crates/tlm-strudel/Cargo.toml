@@ -1,0 +1,12 @@
+[package]
+name = "tlm-strudel"
+version.workspace = true
+edition.workspace = true
+description = "Strudel (JavaScript) embarqué dans QuickJS : évalue le code et interroge les patterns"
+license = "AGPL-3.0-or-later"
+
+[dependencies]
+anyhow.workspace = true
+rquickjs = { version = "0.14", features = ["loader", "futures", "macro", "parallel"] }
+serde.workspace = true
+serde_json.workspace = true

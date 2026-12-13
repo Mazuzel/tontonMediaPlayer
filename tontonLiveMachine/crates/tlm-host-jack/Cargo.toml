@@ -1,0 +1,13 @@
+[package]
+name = "tlm-host-jack"
+description = "Hôte audio/MIDI JACK (servi par PipeWire) : le moteur tourne dans le callback."
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+tlm-core.workspace = true
+anyhow.workspace = true
+jack.workspace = true
+regex.workspace = true
+rtrb.workspace = true
+serde_json.workspace = true

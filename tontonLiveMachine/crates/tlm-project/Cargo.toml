@@ -1,0 +1,15 @@
+[package]
+name = "tlm-project"
+description = "Samples et stems (WAV, FLAC), profils matériel et de salle."
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+tlm-core.workspace = true
+anyhow.workspace = true
+claxon.workspace = true
+hound.workspace = true
+rubato.workspace = true
+serde.workspace = true
+toml.workspace = true
+regex.workspace = true

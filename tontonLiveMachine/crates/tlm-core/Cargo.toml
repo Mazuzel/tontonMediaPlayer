@@ -1,0 +1,8 @@
+[package]
+name = "tlm-core"
+description = "Cœur temps réel : horloge, séquenceur, voix, mixage. no_std, sans allocation dans process()."
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+libm.workspace = true
