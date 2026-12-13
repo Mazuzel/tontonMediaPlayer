@@ -43,7 +43,7 @@ Parameters::Parameters(juce::AudioProcessor& process) :
     juce::AudioParameterChoiceAttributes()));
 
   parameters.add("reset", new juce::AudioParameterBool(
-    { "lowlatency", schema }, "Low latency", false,
+    { "lowlatency", schema }, "Low latency", true,  // setup MJP : toujours vrai (voir lowlatency())
     juce::AudioParameterBoolAttributes()));
 }
 
@@ -159,9 +159,11 @@ int Parameters::overlap(const int blocksize) const
   return overlap;
 }
 
+// Setup MJP : bloqué à vrai. Décoché par erreur, il ajoutait une latence
+// énorme en live ; la case reste visible, cochée et grisée (Editor).
 bool Parameters::lowlatency() const
 {
-  return parameters.get<bool>("lowlatency");
+  return true;
 }
 
 void Parameters::read(const void* data, const int size)
@@ -198,7 +200,7 @@ void Parameters::read(const void* data, const int size)
     parameters.read<int>("stages", *xml);
     parameters.read<std::string>("stftoverlap", *xml);
     parameters.read<std::string>("dftsize", *xml);
-    parameters.read<bool>("lowlatency", *xml);
+    parameters.set<bool>("lowlatency", true);  // un état ancien décoché reste coché
   }
   catch(const std::exception& exception)
   {

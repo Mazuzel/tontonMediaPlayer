@@ -10,6 +10,26 @@ Editor::Editor(juce::AudioProcessor& process) :
   const int h = 550;
 
   setSize(w, h);
+  startTimer(250);
+}
+
+namespace
+{
+  void greyLowLatency(juce::Component& component)
+  {
+    for (auto* child : component.getChildren())
+    {
+      if (auto* label = dynamic_cast<juce::Label*>(child); label != nullptr && label->getText() == "Low latency")
+        component.setEnabled(false);
+      else
+        greyLowLatency(*child);
+    }
+  }
+}
+
+void Editor::timerCallback()
+{
+  greyLowLatency(*this);
 }
 
 Editor::~Editor()
