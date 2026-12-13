@@ -1,0 +1,99 @@
+name: build.yml
+
+on:
+  push:
+  pull_request:
+  release:
+    types: [created]
+
+jobs:
+
+  build:
+
+    runs-on: ${{matrix.os}}
+
+    strategy:
+      matrix:
+        os: [macos-latest, ubuntu-latest, windows-latest]
+      fail-fast: false
+
+    steps:
+
+    - name: Checkout
+      uses: actions/checkout@master
+
+    - name: Setup (MacOS)
+      if:   matrix.os == 'macos-latest'
+      run:  ./scripts/prebuild_macos.sh
+
+    - name: Setup (Ubuntu)
+      if:   matrix.os == 'ubuntu-latest'
+      run:  ./scripts/prebuild_ubuntu.sh
+
+    - name: Setup (Windows)
+      if:   matrix.os == 'windows-latest'
+      run:  cmd /c ".\scripts\prebuild_windows.bat"
+
+    - name: Build (MacOS)
+      if:   matrix.os == 'macos-latest'
+      run:  ./scripts/build_macos.sh
+
+    - name: Build (Ubuntu)
+      if:   matrix.os == 'ubuntu-latest'
+      run:  ./scripts/build_ubuntu.sh
+
+    - name: Build (Windows)
+      if:   matrix.os == 'windows-latest'
+      run:  cmd /c ".\scripts\build_windows.bat"
+
+    - name: Test (MacOS)
+      if:   matrix.os == 'macos-latest'
+      run:  ./scripts/postbuild_macos.sh
+
+    - name: Test (Ubuntu)
+      if:   matrix.os == 'ubuntu-latest'
+      run:  ./scripts/postbuild_ubuntu.sh
+
+    - name: Test (Windows)
+      if:   matrix.os == 'windows-latest'
+      run:  cmd /c ".\scripts\postbuild_windows.bat"
+
+    - name: Upload build artifacts
+      if:   github.event_name == 'push' || github.event_name == 'release'
+      uses: actions/upload-artifact@master
+      with:
+        name: StftPitchShiftPlugin-${{matrix.os}}
+        path: ./build/StftPitchShiftPlugin_artefacts/Release
+
+  release:
+
+    needs: build
+    runs-on: ubuntu-latest
+    if: github.event_name == 'release'
+    permissions:
+      contents: write
+
+    steps:
+
+    - name: Download all build artifacts
+      uses: actions/download-artifact@master
+      with:
+        path: artifacts
+
+    - name: Rename build artifacts
+      run: |
+        cd artifacts
+        ls -1
+        for artifact in */; do
+          oldname="StftPitchShiftPlugin"
+          newname=$(echo "${artifact%/}" | sed 's/-latest$//')-${{github.ref_name}}
+          mv "${artifact}/${oldname}.zip" "${newname}.zip"
+        done
+        ls -1 *.zip
+
+    - name: Upload build artifacts to release
+      uses: softprops/action-gh-release@master
+      with:
+        files: artifacts/*.zip
+      env:
+        GITHUB_TOKEN: ${{secrets.GITHUB_TOKEN}}
