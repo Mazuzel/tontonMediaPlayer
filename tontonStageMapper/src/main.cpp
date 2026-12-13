@@ -38,7 +38,24 @@ static void checkGpuPermissions() {
 #endif
 
 //========================================================================
-int main() {
+int main(int argc, char* argv[]) {
+    // the windows: both by default (control: song info, settings, mapping; display: the visuals only),
+    // or only one of them
+    bool controlOnly = false, displayOnly = false;
+    for (int i = 1; i < argc; i++) {
+        std::string arg = argv[i];
+        if (arg == "--control_only") controlOnly = true;
+        else if (arg == "--display_only") displayOnly = true;
+        else {
+            std::cerr << "unknown option " << arg << " (options: --control_only, --display_only)" << std::endl;
+            return 1;
+        }
+    }
+    if (controlOnly && displayOnly) {
+        std::cerr << "--control_only and --display_only exclude each other" << std::endl;
+        return 1;
+    }
+
     bool waylandNative = false;
 
 #ifdef TARGET_LINUX
@@ -87,59 +104,57 @@ int main() {
         ofLogNotice() << "Data path root set to: " << dataDir;
     }
 
-    bool showSecondaryWindow = xmlSettings.getValue("settings:show_video_window", 1) == 1;
-
-    // main window (daw)
-    settings.setSize(1000, 700);
-
-    // On Wayland/XWayland, window positioning is unreliable (the compositor
-    // manages placement) and monitor indices may not match physical layout.
-    // We skip both to avoid off-screen windows or crashes.
-    if (!waylandNative) {
-        settings.setPosition(glm::vec2(810, 30));
-        if (showSecondaryWindow)
-            settings.monitor = 1;
-    }
-
-    if (showSecondaryWindow)
-        settings.resizable = false;
-
-    settings.windowMode = OF_WINDOW;
-
-    if (showSecondaryWindow)
-        settings.title = "Tonton Stage Mapper - Control";
-    else
-        settings.title = "Tonton Stage Mapper";
-
 #if defined(TARGET_LINUX) && defined(GLFW_PLATFORM_X11)
     // OF calls X11-only GLFW functions on Linux; GLFW >= 3.4 picks Wayland by default when available
     glfwInitHint(GLFW_PLATFORM, GLFW_PLATFORM_X11);
 #endif
 
+    // the app is created after its first window (it uses ofEvents())
+    auto newApp = [&] {
+        shared_ptr<ofApp> app(new ofApp);
+        app->displayOnly = displayOnly;
+        return app;
+    };
+
+    // the display window settings (position and size from the settings; on Wayland/XWayland the
+    // compositor places the windows: positions are skipped)
+    auto displaySettings = [&](ofGLFWWindowSettings s) {
+        s.setSize(xmlSettings.getValue("settings:window_pos_w", 1800), xmlSettings.getValue("settings:window_pos_h", 1200));
+        if (!waylandNative) s.setPosition(glm::vec2(xmlSettings.getValue("settings:window_pos_x", 20), xmlSettings.getValue("settings:window_pos_y", 20)));
+        s.resizable = true;
+        s.windowMode = OF_WINDOW;
+        s.monitor = 0;
+        s.title = "Tonton Stage Mapper - Video Output";
+        return s;
+    };
+
+    if (displayOnly) {
+        // one window, the display: the app renders and shows the visuals there, nothing else
+        shared_ptr<ofAppBaseWindow> window = ofCreateWindow(displaySettings(settings));
+        window->setVerticalSync(false);
+        ofRunApp(window, newApp());
+        ofRunMainLoop();
+        return 0;
+    }
+
+    // control window
+    settings.setSize(1000, 700);
+    if (!waylandNative) {
+        settings.setPosition(glm::vec2(810, 30));
+        if (!controlOnly) settings.monitor = 1;
+    }
+    settings.resizable = controlOnly;
+    settings.windowMode = OF_WINDOW;
+    settings.title = "Tonton Stage Mapper - Control";
     shared_ptr<ofAppBaseWindow> dawWindow = ofCreateWindow(settings);
+    shared_ptr<ofApp> mainApp = newApp();
 
-    shared_ptr<ofApp> mainApp(new ofApp);
-
-    // secondary window (mapping)
-    if (showSecondaryWindow)
+    // display window, sharing the control window's OpenGL resources (it shows its image)
+    if (!controlOnly)
     {
-        int x = xmlSettings.getValue("settings:window_pos_x", 20);
-        int y = xmlSettings.getValue("settings:window_pos_y", 20);
-        int w = xmlSettings.getValue("settings:window_pos_w", 1800);
-        int h = xmlSettings.getValue("settings:window_pos_h", 1200);
-        settings.setSize(w, h);
-
-        if (!waylandNative) {
-            settings.setPosition(glm::vec2(x, y));
-        }
-
-        settings.resizable = true;
-        settings.windowMode = OF_WINDOW;
-        settings.monitor = 0;
-        settings.title = "Tonton Stage Mapper - Video Output";
-        // uncomment next line to share main's OpenGL resources with gui
-        settings.shareContextWith = dawWindow;
-        shared_ptr<ofAppBaseWindow> mappingWindow = ofCreateWindow(settings);
+        auto s = displaySettings(settings);
+        s.shareContextWith = dawWindow;
+        shared_ptr<ofAppBaseWindow> mappingWindow = ofCreateWindow(s);
         mappingWindow->setVerticalSync(false);
 
         ofAddListener(mappingWindow->events().draw, mainApp.get(), &ofApp::drawMapping);

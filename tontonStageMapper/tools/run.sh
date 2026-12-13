@@ -13,6 +13,12 @@
 
 set -euo pipefail
 
+# Keep the audio cores free: by default the app runs on cores 0, 1, 4 and 5 (the audio of
+# tontonLiveMachine gets 2, 3, 6 and 7, see its tools/audio-prio.sh). STAGE_MAPPER_CPUS=all to
+# disable, or another list for taskset.
+CPUS="${STAGE_MAPPER_CPUS:-0,1,4,5}"
+pin() { if [ "$CPUS" = all ]; then exec "$@"; else exec taskset -c "$CPUS" "$@"; fi; }
+
 BIN="$(cd "$(dirname "$0")/../bin" && pwd)"
 APP="$BIN/tontonStageMapper"
 SYSLIB=/usr/lib
@@ -23,7 +29,7 @@ if [ ! -x "$APP" ]; then echo "no app at $APP: build it first (make)" >&2; exit 
 missing() { ldd "$APP" | awk '/not found/ {print $1}'; }
 
 gone=$(missing)
-if [ -z "$gone" ]; then exec "$APP" "$@"; fi
+if [ -z "$gone" ]; then pin "$APP" "$@"; fi
 
 if [ "$gone" != "libjxrglue.so.0" ] || [ ! -e "$SYSLIB/libjxrglue.so" ] || [ ! -e "$SYSLIB/libjpegxr.so" ]; then
     echo "missing libraries, no known workaround:" >&2
@@ -40,4 +46,4 @@ export LD_PRELOAD="$SYSLIB/libjpegxr.so${LD_PRELOAD:+ $LD_PRELOAD}"
 gone=$(missing)
 if [ -n "$gone" ]; then echo "workaround failed, still missing: $gone" >&2; exit 1; fi
 echo "jxrlib workaround active (libjxrglue.so.0 -> $SYSLIB/libjxrglue.so), see README: Troubleshooting" >&2
-exec "$APP" "$@"
+pin "$APP" "$@"

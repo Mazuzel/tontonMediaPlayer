@@ -51,6 +51,9 @@ public:
     void gotMessage(ofMessage msg) override;
 
     shared_ptr<ofAppBaseWindow> mappingWindow = nullptr;
+    // --display_only: the app's only window is the display, it shows the visuals and nothing else (no
+    // controls, no mapping setup, keys f and Q only)
+    bool displayOnly = false;
 
 private:
     void drawInScreen(int screenId, ofFbo& fbo);
@@ -58,6 +61,7 @@ private:
     void drawDefaultShader(ofFbo& fbo, int screenId);  // bad tv noise
     void drawLayers(const Programme& programme, ofFbo& fbo, int screenId);
     void drawMappingSetup();
+    void renderOutput();  // the mapped image, into m_shownOutput
     void saveMappingNodes();
     void loadMappingNodes();
     void loadHwConfig();

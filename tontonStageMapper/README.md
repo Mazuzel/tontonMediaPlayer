@@ -34,7 +34,7 @@ root, holding `.tonton-bundle`), they are `$TONTON_BUNDLE/data/stage_mapper.xml`
 `data_dir` (see `src/bundle.h`).
 - `osc_port`: the UDP port to listen on (the `address` of `[followers.StageMapper]` in tlm), default 9001
 - `osc_slot`: the slot followed, default `Sceno`
-- `songs_root_dir` (default `songs/`), `render_fps`, `profiling`, `show_video_window`, `window_pos_*`,
+- `songs_root_dir` (default `songs/`), `render_fps`, `profiling`, `window_pos_*` (the display window),
   `mapping_setups`; `data_dir` only in `settings.xml`
 
 ## Programmes
@@ -158,7 +158,25 @@ tools/run.sh
 
 Starts `bin/tontonStageMapper` from `bin/`. On a healthy system it only launches the app; when the
 jxrlib breakage below is there, it applies the workaround by itself and says so in the console.
-Use it on stage: a system update can bring the breakage back.
+Use it on stage: a system update can bring the breakage back. It runs the app on cores 0, 1, 4 and 5,
+leaving the others to the audio (`STAGE_MAPPER_CPUS=all` to disable, or another `taskset` list).
+
+The windows, by default both:
+- **control**: what tlm plays, the programme shown, the settings, a preview of the output, and the mapping
+  setup (`m`);
+- **display** (video output): the visuals only, for the projector. `f` toggles its fullscreen.
+
+```
+tools/run.sh                  # both windows: set everything up (mapping) from the control window
+tools/run.sh --display_only   # the display window only, for a show on a modest machine
+tools/run.sh --control_only   # the control window only (no projector)
+```
+
+With `--display_only`, the app renders and shows the visuals in its one window, and nothing else: no
+controls, no mapping setup, no profiler report. Only `f` (fullscreen) and `Q` (quit) work, the mouse
+does nothing. The mapping, saved when leaving the mapping setup, and the programmes are the same as in
+the two windows mode. The settings of the control panel (CRT intensity, TV frame) take their default
+values. The two options exclude each other.
 
 ## Archiving (backup)
 

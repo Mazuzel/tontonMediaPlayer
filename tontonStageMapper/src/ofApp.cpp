@@ -86,6 +86,7 @@ void ofApp::setup(){
     m_gui.setPosition(10, 45);
     m_gui.setDefaultWidth(SCENO_VIEW_X - 20);
     m_gui.setWidthElements(SCENO_VIEW_X - 20);
+    if (displayOnly) m_gui.unregisterMouseEvents();  // hidden: a click on the display must not reach it
 
     m_tvFrame.load("assets/TV_v5.png");
     m_tvFrameMask = silhouetteMask(m_tvFrame.getPixels());
@@ -457,15 +458,7 @@ void ofApp::drawExtendedScreen()
 }
 
 //--------------------------------------------------------------
-void ofApp::draw(){
-    if (m_surfacesLock) return;  // avoid drawing objects during initialization
-    ScopedCpuTimer drawTimer(m_profiler, "draw");
-
-    ofShowCursor();
-    ofSetColor(255);
-    
-    ofClear(0);
-
+void ofApp::renderOutput(){
     m_profiler.beginGpu("mapping");
     m_fboMapping.begin();
     ofClear(0);
@@ -490,6 +483,27 @@ void ofApp::draw(){
 
     m_profiler.beginGpu("transition");
     m_shownOutput = &m_transition.apply(m_fboMapping);
+    m_profiler.endGpu("transition");
+}
+
+//--------------------------------------------------------------
+void ofApp::draw(){
+    if (m_surfacesLock) return;  // avoid drawing objects during initialization
+    ScopedCpuTimer drawTimer(m_profiler, "draw");
+
+    ofSetColor(255);
+    ofClear(0);
+    renderOutput();
+    ofSetColor(255);
+
+    if (displayOnly)
+    {
+        m_shownOutput->draw(0, 0, ofGetWidth(), ofGetHeight());
+        return;
+    }
+
+    ofShowCursor();
+    m_profiler.beginGpu("control");
     
     ofSetColor(255);
     
@@ -748,8 +762,6 @@ void ofApp::loadHwConfig() {
         m_profiler.setEnabled(settings.getValue("profiling", 0) == 1);
         m_videoRefreshRate = settings.getValue("render_fps", 24);
         
-        m_showControls = settings.getValue("show_video_window", 1) == 1;
-
         if (settings.tagExists("mapping_setups"))
         {
             settings.pushTag("mapping_setups");
@@ -1018,6 +1030,13 @@ void ofApp::exit(){
 
 //--------------------------------------------------------------
 void ofApp::keyPressed(int key){
+    if (displayOnly)
+    {
+        // the display window controls nothing: fullscreen and quit only
+        if (key == 'f') ofToggleFullscreen();
+        if (key == 'Q') OF_EXIT_APP(0);
+        return;
+    }
     switch (key) {
         case 'Q':
             OF_EXIT_APP(0);
@@ -1081,6 +1100,7 @@ void ofApp::mouseMoved(int x, int y ){
 
 //--------------------------------------------------------------
 void ofApp::mouseDragged(int x, int y, int button){
+    if (displayOnly) return;  // no mapping setup on the display
 
     if (m_setupMappingMode && !m_groupedVertices.empty())
     {
@@ -1130,6 +1150,7 @@ void ofApp::mouseDragged(int x, int y, int button){
 
 //--------------------------------------------------------------
 void ofApp::mousePressed(int x, int y, int button){
+    if (displayOnly) return;  // no mapping setup on the display
     if (m_setupMappingMode)
     {
         float minDistance = ofGetWidth();
@@ -1230,6 +1251,7 @@ void ofApp::grabHandleGroup(ofVec2f pressFbo)
 
 //--------------------------------------------------------------
 void ofApp::mouseReleased(int x, int y, int button){
+    if (displayOnly) return;  // no mapping setup on the display
     m_groupedVertices.clear();
     m_quadMovedIdx = -1;
     m_quadMovedVertexIdx = -1;
