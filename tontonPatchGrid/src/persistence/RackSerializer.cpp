@@ -1,6 +1,7 @@
 #include "persistence/RackSerializer.h"
 
 #include <algorithm>
+#include <filesystem>
 #include <fstream>
 #include <iterator>
 #include <stdexcept>
@@ -232,6 +233,12 @@ bool saveRackToFile(const Rack& rack, const std::string& path, std::string& erro
 }
 
 bool loadRackFromFile(const std::string& path, Rack& out, std::string& error) {
+    // Un dossier s'ouvre sans erreur avec ifstream mais fait lever la lecture (EISDIR).
+    std::error_code ec;
+    if (std::filesystem::is_directory(path, ec)) {
+        error = "C'est un dossier, pas un fichier de rack : " + path;
+        return false;
+    }
     std::ifstream is(path, std::ios::binary);
     if (! is) {
         error = "Impossible d'ouvrir le fichier : " + path;

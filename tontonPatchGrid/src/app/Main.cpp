@@ -196,9 +196,15 @@ public:
 
         document = std::make_unique<RackDocument>(*engine);
         std::string openError;
-        if (options.rackPath.empty()
-            || ! document->open(juce::File::getCurrentWorkingDirectory().getChildFile(ui(options.rackPath)), openError))
+        auto rackFile = juce::File::getCurrentWorkingDirectory().getChildFile(ui(options.rackPath));
+        // Un dossier de bundle désigne son rack.json.
+        if (rackFile.isDirectory())
+            rackFile = rackFile.getChildFile("rack.json");
+        if (options.rackPath.empty() || ! document->open(rackFile, openError)) {
+            if (! options.rackPath.empty())
+                std::fprintf(stderr, "Rack non ouvert (%s) : nouveau rack vide.\n", openError.c_str());
             document->newRack();
+        }
 
         if (! snapshot)
             tlm = std::make_unique<TlmLink>(*document, options.oscPort);
