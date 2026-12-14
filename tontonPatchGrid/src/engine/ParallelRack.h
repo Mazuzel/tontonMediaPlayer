@@ -74,8 +74,9 @@ private:
 
     void prepareLane(Lane& lane);
     void renderLane(Lane& lane);
-    // Prend la ligne suivante du bloc en cours et la rend ; faux s'il n'y en a plus.
-    bool renderNext();
+    // Prend la ligne suivante du bloc en cours et la rend.
+    enum class Rendered { none, one, last };  // last : ce rendu a fini le bloc
+    Rendered renderNext();
     void workerLoop();
 
     juce::SpinLock                     lanesLock;  // Tenu par le thread audio pendant un bloc
@@ -94,6 +95,9 @@ private:
     bool                  priorityKnown = false;
 
     std::counting_semaphore<>  wake{0};
+    // Rendu par le thread de travail qui finit la dernière ligne d'un bloc, quand
+    // ce n'est pas le thread audio : celui-ci l'attend endormi, sans tourner à vide.
+    std::binary_semaphore      finished{0};
     std::atomic<bool>          quit{false};
     std::vector<std::thread>   workers;
 

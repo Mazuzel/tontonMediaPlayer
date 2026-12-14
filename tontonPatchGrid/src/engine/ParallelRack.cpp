@@ -119,19 +119,20 @@ void ParallelRack::renderLane(Lane& lane) {
     lane.graph->processBlock(view, lane.midi);
 }
 
-bool ParallelRack::renderNext() {
+ParallelRack::Rendered ParallelRack::renderNext() {
     uint64_t current = ticket.load(std::memory_order_acquire);
     for (;;) {
         const auto index = current & kIndexMask;
         const auto count = (current >> 16) & kIndexMask;
         if (index >= count)
-            return false;
+            return Rendered::none;
         if (ticket.compare_exchange_weak(current, current + 1, std::memory_order_acq_rel, std::memory_order_acquire))
             break;
     }
     renderLane(*lanes[static_cast<size_t>(current & kIndexMask)]);
-    done.fetch_add(1, std::memory_order_acq_rel);
-    return true;
+    const auto count = static_cast<int>((current >> 16) & kIndexMask);
+    // Un seul thread voit le compte atteindre le nombre de lignes : celui-là a fini le bloc.
+    return done.fetch_add(1, std::memory_order_acq_rel) + 1 == count ? Rendered::last : Rendered::one;
 }
 
 void ParallelRack::workerLoop() {
@@ -144,7 +145,9 @@ void ParallelRack::workerLoop() {
             setRealtimePriority(wanted);
             priority = wanted;
         }
-        while (renderNext()) {}
+        for (auto r = renderNext(); r != Rendered::none; r = renderNext())
+            if (r == Rendered::last)
+                finished.release();
     }
 }
 
@@ -190,9 +193,14 @@ void ParallelRack::processBlock(juce::AudioBuffer<float>& buffer, juce::MidiBuff
                  std::memory_order_release);
     if (count > 1)
         wake.release(std::min(count - 1, kWorkers));
-    while (renderNext()) {}
-    while (done.load(std::memory_order_acquire) < count)
-        std::this_thread::yield();
+    // Le thread audio attend les lignes des autres endormi (sémaphore), et non en
+    // tournant : il laissait le cœur (et son hyperthread jumeau) occupé pour rien
+    // jusqu'à la fin de la ligne la plus lourde.
+    bool finishedBlock = false;
+    for (auto r = renderNext(); r != Rendered::none; r = renderNext())
+        finishedBlock |= r == Rendered::last;
+    if (count > 0 && ! finishedBlock)
+        finished.acquire();
 
     // 3. Somme des sorties.
     buffer.clear();
