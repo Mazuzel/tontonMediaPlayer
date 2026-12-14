@@ -158,8 +158,10 @@ tools/run.sh
 
 Starts `bin/tontonStageMapper` from `bin/`. On a healthy system it only launches the app; when the
 jxrlib breakage below is there, it applies the workaround by itself and says so in the console.
-Use it on stage: a system update can bring the breakage back. It runs the app on cores 0, 1, 4 and 5,
-leaving the others to the audio (`STAGE_MAPPER_CPUS=all` to disable, or another `taskset` list).
+Use it on stage: a system update can bring the breakage back. It runs the app on the first half of the
+physical cores (all their hyperthreads: 0,1,4,5 on a 4 cores / 8 threads machine, 0,2 on 2 cores / 4
+threads), leaving the others to the audio, and prints the list (`STAGE_MAPPER_CPUS=all` to disable, or
+another `taskset` list).
 
 The windows, by default both:
 - **control**: what tlm plays, the programme shown, the settings, a preview of the output, and the mapping

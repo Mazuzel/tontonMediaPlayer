@@ -13,11 +13,31 @@
 
 set -euo pipefail
 
-# Keep the audio cores free: by default the app runs on cores 0, 1, 4 and 5 (the audio of
-# tontonLiveMachine gets 2, 3, 6 and 7, see its tools/audio-prio.sh). STAGE_MAPPER_CPUS=all to
-# disable, or another list for taskset.
-CPUS="${STAGE_MAPPER_CPUS:-0,1,4,5}"
-pin() { if [ "$CPUS" = all ]; then exec "$@"; else exec taskset -c "$CPUS" "$@"; fi; }
+# Keep the audio cores free: by default the app runs on the first half of the physical cores, with
+# all their hyperthreads (the other half is left to the audio of tontonLiveMachine, see its
+# tools/audio-prio.sh). Two threads of one core share it: giving the app a thread of an audio core
+# would not free that core. 4 cores / 8 threads (Asus): 0,1,4,5; 2 cores / 4 threads: 0,2; a single
+# core: all. STAGE_MAPPER_CPUS=all to disable, or another list for taskset.
+video_cpus() {
+    # lscpu -p: "cpu,core,socket" per online cpu. Cores in order of first appearance; the app takes
+    # floor(n/2) of them, so that with an odd count the audio gets the extra one.
+    lscpu -p=CPU,CORE,SOCKET --online 2>/dev/null | awk -F, '
+        /^#/ { next }
+        { key = $3 "-" $2; if (!(key in rank)) { rank[key] = n++ } cpu[$1] = rank[key] }
+        END {
+            if (n < 2) { print "all"; exit }
+            list = ""
+            for (c in cpu) if (cpu[c] < int(n / 2)) list = list (list == "" ? "" : ",") c
+            print list
+        }' | tr , '\n' | sort -n | paste -sd, -
+}
+CPUS="${STAGE_MAPPER_CPUS:-$(video_cpus)}"
+[ -n "$CPUS" ] || CPUS=all
+pin() {
+    if [ "$CPUS" = all ]; then exec "$@"; fi
+    echo "running on cpus $CPUS (STAGE_MAPPER_CPUS to change)" >&2
+    exec taskset -c "$CPUS" "$@"
+}
 
 BIN="$(cd "$(dirname "$0")/../bin" && pwd)"
 APP="$BIN/tontonStageMapper"
