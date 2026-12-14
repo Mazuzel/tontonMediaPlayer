@@ -9,15 +9,33 @@
 # l'USB de la Scarlett (xhci_hcd) attend derrière la carte graphique (i915,
 # nvidia) quand Stage Mapper affiche. On fait passer l'USB devant tout, y
 # compris PipeWire (88), et la vidéo derrière l'audio. On sépare aussi les
-# cœurs : interruptions USB sur les cœurs 2-3 (ceux laissés à l'audio,
-# Stage Mapper tourne sur 0, 1, 4 et 5 : voir son tools/run.sh), vidéo sur 0.
+# cœurs, d'après la topologie : Stage Mapper prend la première moitié des
+# cœurs physiques, avec leurs hyperthreads (voir son tools/run.sh) ; les
+# interruptions USB vont sur la seconde moitié (celle laissée à l'audio), la
+# vidéo sur le premier CPU. 4 cœurs / 8 threads (Asus) : USB 2,3,6,7 ;
+# 2 cœurs / 4 threads : USB 1,3. Un seul cœur : pas de séparation.
 
 set -eu
 
 USB_PRIO=90     # au-dessus des fils audio de PipeWire (83-88)
 VIDEO_PRIO=40   # sous les fils audio
-USB_CPUS=2,3
-VIDEO_CPUS=0
+# CPU des cœurs physiques de la moitié $1 (video : les floor(n/2) premiers
+# cœurs, dans l'ordre où lscpu les donne ; audio : les autres). Même règle que
+# tools/run.sh de tontonStageMapper. Vide s'il n'y a qu'un cœur.
+half_cpus() {
+    lscpu -p=CPU,CORE,SOCKET --online 2>/dev/null | awk -F, -v half="$1" '
+        /^#/ { next }
+        { key = $3 "-" $2; if (!(key in rank)) { rank[key] = n++ } cpu[$1] = rank[key] }
+        END {
+            if (n < 2) exit
+            list = ""
+            for (c in cpu)
+                if ((half == "video") == (cpu[c] < int(n / 2))) list = list (list == "" ? "" : ",") c
+            print list
+        }' | tr , '\n' | sort -n | paste -sd, -
+}
+USB_CPUS=$(half_cpus audio)
+VIDEO_CPUS=$(half_cpus video | cut -d, -f1)
 
 if [ "$(id -u)" != 0 ]; then echo "à lancer avec sudo" >&2; exit 1; fi
 
@@ -59,6 +77,11 @@ set_irq() {
         echo "$3" > "/proc/irq/$irq/smp_affinity_list" 2>/dev/null || true
     done
 }
+
+# Un seul cœur : on garde les priorités, sans toucher aux affinités.
+[ -n "$USB_CPUS" ] || USB_CPUS=$(cat /sys/devices/system/cpu/online)
+[ -n "$VIDEO_CPUS" ] || VIDEO_CPUS=$USB_CPUS
+echo "interruptions USB sur les CPU $USB_CPUS, vidéo sur $VIDEO_CPUS"
 
 set_irq xhci_hcd "$USB_PRIO" "$USB_CPUS"
 set_irq i915 "$VIDEO_PRIO" "$VIDEO_CPUS"

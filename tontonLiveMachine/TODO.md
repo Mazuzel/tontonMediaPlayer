@@ -326,6 +326,11 @@ Liens probables avec l'audio :
     cœur 0 ;
   - [x] Stage Mapper sur les cœurs 0, 1, 4 et 5 (`taskset`, dans son
     `tools/run.sh`) ;
+  - [x] cœurs choisis d'après la topologie (2026-12-14), même règle dans
+    les deux scripts : Stage Mapper sur la première moitié des cœurs
+    physiques avec leurs hyperthreads, USB sur l'autre moitié, vidéo sur le
+    CPU 0. Asus 4 cœurs / 8 threads : 0,1,4,5 et USB 2,3,6,7 ; portable de
+    2011, 2 cœurs / 4 threads : 0,2 et USB 1,3 ;
   - fermer pCloud, le navigateur, Nautilus et Geany ;
   - vérifier le gouverneur `performance` ;
   - ajouter tout cela à « Avant de jouer » (COMMANDES.md).
