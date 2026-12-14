@@ -332,8 +332,21 @@ Liens probables avec l'audio :
     CPU 0. Asus 4 cœurs / 8 threads : 0,1,4,5 et USB 2,3,6,7 ; portable de
     2011, 2 cœurs / 4 threads : 0,2 et USB 1,3 ;
   - fermer pCloud, le navigateur, Nautilus et Geany ;
-  - vérifier le gouverneur `performance` ;
-  - ajouter tout cela à « Avant de jouer » (COMMANDES.md).
+  - [x] vérifier le gouverneur `performance` : fait par
+    `tools/stage-mode.sh on` (2026-12-15) ;
+  - [x] ajouter tout cela à « Avant de jouer » (COMMANDES.md) ;
+  - [x] **craquements réguliers sur le portable de 2011 : l'extension GNOME
+    Vitals** (2026-12-14, `pw-profiler`) : 8 xruns sur 9 à la même phase
+    d'une grille de 5 s, son rythme de rafraîchissement ; plus aucun pic
+    sans elle. Désinstallée. `tools/stage-mode.sh` (timers, indexeur,
+    wifi/Bluetooth, huge pages, gouverneur, animations) et
+    `doc/machine-live.md` (méthode et constats) ;
+  - [ ] vérifier sur l'Asus si Vitals (ou un autre moniteur de barre) y
+    tourne : les « xruns isolés avec Stage Mapper, aucun client en retard »
+    ci-dessus pourraient avoir la même cause ;
+  - [ ] piste : Patch Grid verrouille sa mémoire (`mlockall`) ; un xrun du
+    2026-12-14 coïncide avec une rafale de défauts de page (machine à
+    3,7 Go). Demande de relever `memlock`.
 
   Mesurer de nouveau après.
 - [x] **Phase 2, Stage Mapper, mode scène** (2026-12-12) : `tools/run.sh

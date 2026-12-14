@@ -78,6 +78,11 @@ La non-régression du son est dans ces tests : `crates/tlm-app/tests/rendus.rs`.
 Live : `tlm play examples/strudel/effets.js --no-audio` puis regarder les
 xruns et la charge DSP.
 
+xruns pendant le jeu qui ne viennent pas du code (moniteur de barre, timers,
+indexeur, mémoire…) : méthode (`pw-profiler`) et constats dans
+`doc/machine-live.md` ; `tools/stage-mode.sh on|off|status` prépare la
+machine.
+
 ## Références hors dépôt
 
 `.ref/` (gitignoré) :

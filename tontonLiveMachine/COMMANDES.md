@@ -63,13 +63,28 @@ Avec Patch Grid ouvert, tout le graphe PipeWire tourne en blocs de 128
 xruns audibles. Mesuré le 2026-11-23 (orgue + chant, 60 s) : 38 xruns
 d'origine, 0 avec les deux réglages ci-dessous.
 
-1. **Fréquence du processeur au maximum** (root, à refaire après chaque
-   redémarrage) :
+1. **Mode concert** : écarte ce qui, sur la machine, prend du processeur,
+   de la mémoire ou du disque par surprise (timers systemd, indexeur de
+   fichiers, wifi et Bluetooth, compactage mémoire, animations), et met le
+   processeur au maximum (gouverneur `performance`). Sans sudo : le script
+   le demande lui-même.
    ```sh
-   sudo cpupower frequency-set -g performance   # avant de jouer
-   sudo cpupower frequency-set -g powersave     # après (batterie, chaleur)
+   tools/stage-mode.sh on                  # avant la balance
+   tools/stage-mode.sh on --keep-network   # en gardant wifi et Bluetooth
+   tools/stage-mode.sh status              # où en est chaque réglage
+   tools/stage-mode.sh off                 # après le concert : tout revient
    ```
-   Vérifier : `cat /sys/devices/system/cpu/cpu0/cpufreq/scaling_governor`.
+   Il liste aussi les extensions GNOME actives et les programmes les plus
+   gourmands en mémoire : fermer ce qui ne sert pas au live (navigateur,
+   Claude Code…). **Aucun moniteur système dans la barre** : l'extension
+   Vitals faisait un xrun toutes les 5 s (mesuré le 2026-12-14). Tout est
+   expliqué, avec la méthode pour trouver ce qui dérange sur une autre
+   machine, dans `doc/machine-live.md`.
+
+   Le gouverneur seul, sans le reste (root, jusqu'au redémarrage) :
+   `sudo cpupower frequency-set -g performance`, puis `-g schedutil` (ou
+   `powersave`) après. Vérifier :
+   `cat /sys/devices/system/cpu/cpu0/cpufreq/scaling_governor`.
 2. **Veilles du processeur bloquées** : automatique. Les commandes qui jouent
    (`live`, `play`, `samples`) tiennent
    `/dev/cpu_dma_latency` à 0 tant qu'elles tournent ; le système revient
@@ -86,14 +101,19 @@ d'origine, 0 avec les deux réglages ci-dessous.
    sudo tools/audio-prio.sh --install   # à chaque démarrage (service systemd)
    sudo tools/audio-prio.sh --remove    # retirer le service
    ```
-   Stage Mapper, lancé par son `tools/run.sh`, tourne sur les cœurs 0, 1, 4
-   et 5 et laisse les autres à l'audio (`STAGE_MAPPER_CPUS=all` pour
-   l'en empêcher). Sur scène, `tools/run.sh --display_only` : la seule
+   Les cœurs sont choisis d'après la topologie de la machine : Stage Mapper,
+   lancé par son `tools/run.sh`, tourne sur la première moitié des cœurs
+   physiques (avec leurs hyperthreads : 0, 1, 4 et 5 sur l'Asus, 0 et 2 sur
+   le portable de 2011) et laisse l'autre moitié à l'audio et à l'USB
+   (`STAGE_MAPPER_CPUS=all` pour l'en empêcher). Les deux scripts affichent
+   leur choix. Sur scène, `tools/run.sh --display_only` : la seule
    fenêtre du projecteur, sans la fenêtre de réglage (le mapping se règle
    avant, sans option).
 4. Si des xruns reviennent : `pw-top` pendant le jeu (colonnes `BUSY` et
    `ERR` par client) pour voir qui déborde, ou une mesure complète (plus
-   bas).
+   bas). Des xruns réguliers (toutes les N secondes, à la même phase)
+   viennent d'une tâche périodique de la machine : `pw-profiler`, voir
+   `doc/machine-live.md` §2.
 
 ### Mesurer une répétition
 
