@@ -399,6 +399,10 @@ Liens probables avec l'audio :
   - [ ] vérifier sur l'Asus si Vitals (ou un autre moniteur de barre) y
     tourne : les « xruns isolés avec Stage Mapper, aucun client en retard »
     ci-dessus pourraient avoir la même cause ;
+  - [ ] session « Tonton Live (Xfce, X11) » (`tools/live-session.sh`,
+    2026-12-15) : l'essayer sur le portable (projecteur, déchirure de
+    l'image sans compositeur) et mesurer le gain face à GNOME
+    (`doc/machine-live.md` §3.11) ;
   - [ ] piste : Patch Grid verrouille sa mémoire (`mlockall`) ; un xrun du
     2026-12-14 coïncide avec une rafale de défauts de page (machine à
     3,7 Go). Demande de relever `memlock`.

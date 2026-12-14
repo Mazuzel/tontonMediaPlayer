@@ -64,6 +64,15 @@ Avec Patch Grid ouvert, tout le graphe PipeWire tourne en blocs de 128
 xruns audibles. Mesuré le 2026-11-23 (orgue + chant, 60 s) : 38 xruns
 d'origine, 0 avec les deux réglages ci-dessous.
 
+0. **Session « Tonton Live (Xfce, X11) »** à l'écran de connexion, plutôt
+   que GNOME (moins de processeur pour le bureau ; Stage Mapper sans
+   Xwayland). Une fois pour toutes :
+   ```sh
+   sudo pacman -S --needed xfce4-session xfwm4 xfce4-panel xfce4-settings
+   sudo tools/live-session.sh --install    # --remove pour la retirer
+   ```
+   Détails et points à vérifier (projecteur, déchirure de l'image) :
+   `doc/machine-live.md` §3.11.
 1. **Mode concert** : écarte ce qui, sur la machine, prend du processeur,
    de la mémoire ou du disque par surprise (timers systemd, indexeur de
    fichiers, wifi et Bluetooth, compactage mémoire, animations, extensions

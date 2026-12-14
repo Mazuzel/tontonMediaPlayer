@@ -9,6 +9,7 @@ n'importe quelle machine Linux.
 En bref, avant chaque concert :
 
 ```sh
+# à l'écran de connexion : session « Tonton Live (Xfce, X11) » (§3.11)
 tools/stage-mode.sh on        # tout ce qui suit, réversible
 # … le concert …
 tools/stage-mode.sh off
@@ -221,6 +222,53 @@ la première fois. `status` le signale.
 Les timers « Persistent » partent au démarrage, certains tout de suite,
 d'autres après un délai au hasard (jusqu'à 12 h pour `man-db`) : lancer `on`
 dès la connexion, il arrête aussi les tâches déjà lancées.
+
+### 3.11 Le bureau : une session Xfce pour le live
+
+Sur le portable, le bureau était le plus gros consommateur après Patch Grid :
+gnome-shell 20 à 32 % d'un cœur, Xwayland 6 % de plus. Stage Mapper passe par
+Xwayland (GLFW 3.3 ne parle pas Wayland). Xfce en X11, compositeur coupé, ne
+calcule presque rien quand rien ne bouge à l'écran, et Stage Mapper y parle X11
+directement.
+
+`tools/live-session.sh` ajoute une session « Tonton Live (Xfce, X11) » à
+l'écran de connexion. GNOME reste là pour le reste du temps : on choisit la
+session à la connexion (roue dentée en bas à droite, après avoir choisi
+l'utilisateur).
+
+```sh
+sudo pacman -S --needed xfce4-session xfwm4 xfce4-panel xfce4-settings
+sudo tools/live-session.sh --install    # --remove pour la retirer
+```
+
+Ce qu'elle règle à chaque ouverture (détail en tête du script) : écran jamais
+mis en veille (le projecteur reste allumé), compositeur coupé, un seul espace
+de travail, sons de l'interface coupés (ils passeraient dans le graphe audio),
+pas de réouverture des fenêtres de la session précédente, `TONTON_BUNDLE=~/MJP`
+pour les trois applis. Elle écarte aussi, de Xfce seulement, les programmes de
+démarrage automatique inutiles au live : l'indexeur (§3.3), l'agent de
+géolocalisation et l'accueil de CachyOS. Journal de la session :
+`~/.cache/tlm/live-session.log`.
+
+Le gestionnaire de connexion (GDM 51) lance encore les sessions X11 des
+autres bureaux (`/usr/lib/gdm-x-session`) même si GNOME n'est plus qu'en
+Wayland. Si une version future ne le fait plus : depuis une console texte
+(Ctrl+Alt+F3), après s'être déconnecté de GNOME,
+`startx /chemin/vers/tools/live-session.sh`.
+
+Points à vérifier à la première utilisation :
+- **le projecteur** : Paramètres > Affichage pour placer l'écran du
+  projecteur, puis la position de la fenêtre dans les réglages de Stage
+  Mapper (`window_pos_x` / `window_pos_y` de `stage_mapper.xml` : celles du
+  bundle sont celles de l'Asus) ;
+- **déchirure de l'image** : sans compositeur, une vidéo peut se « déchirer »
+  horizontalement (Stage Mapper n'attend pas la synchro verticale). Si ça se
+  voit sur le projecteur : `LIVE_COMPOSITING=yes` (dans
+  `~/.config/environment.d/`, ou garder le compositeur par
+  `xfconf-query -c xfwm4 -p /general/use_compositing -s true` et retirer la
+  ligne du script) ; à mesurer, le compositeur de xfwm4 coûte peu ;
+- **la mesure** : la même répétition sous GNOME puis sous cette session, avec
+  `tools/mesure_live.py` (et `pw-profiler`, §2), pour chiffrer le gain.
 
 ## 4. Après une mise à jour du système
 
