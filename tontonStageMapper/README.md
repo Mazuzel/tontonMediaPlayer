@@ -103,13 +103,20 @@ only cost loading time and memory:
 
 - images and videos shown in the TV wall screens: at most 400x400
 - main clip (`clip/clip.mp4`): at most 1600x900 (standard 16:9, below the projector's 1920x1080: the
-  mapping never uses the whole projected image, so more pixels would not reach the screen)
-- videos: at most 30 fps (rendered at 24), no audio track
+  mapping never uses the whole projected image, so more pixels would not reach the screen). **Target
+  960x540**: on the projector it looks the same, and it costs a third of the cpu (measured 2026-12-14
+  on the 2011 laptop: TJCLP, 1600x900 at 30 fps, 24% of a core to decode and convert to RGB; 13% at
+  1280x720, 8% at 960x540, both at 24 fps). The decoding itself is done by the GPU (VA-API), the cpu
+  converts every frame to RGB: the cost follows pixels × frames per second, not the bitrate
+- videos: at most 30 fps (rendered at 24), no audio track, a keyframe at least every 2 s (a jump or a
+  resync decodes from the previous keyframe: with 10 s between them, the video falls behind and resyncs
+  again and again)
 - image sequences: JPEG unless an image really uses transparency (decodes ~20x faster than PNG)
 
 Media above budget are listed in the console when they load. `tools/prepare_media.sh <song_dir>
-<output_dir>` writes a copy of a song's `clips/` and `clip/` within budget, without touching the
-originals (requires ffmpeg and ImageMagick 7).
+<output_dir>` writes a copy of a song's `clips/` and `clip/` at the target, without touching the
+originals (requires ffmpeg and ImageMagick 7). It re-encodes only when that pays for a second
+compression (see its header); `BIG_MAX_W=1280 BIG_MAX_H=720` for a larger target.
 
 ### Exporting a new clip
 
@@ -127,14 +134,14 @@ to the budget. Re-encoding an mp4 that is already compressed either grows the fi
 
    ```
    ffmpeg -i master.mov -an \
-     -vf "scale='min(1600,iw)':'min(900,ih)':force_original_aspect_ratio=decrease:force_divisible_by=2" \
-     -c:v libx264 -preset slow -crf 20 -pix_fmt yuv420p -g 24 -movflags +faststart clip.mp4
+     -vf "scale='min(960,iw)':'min(540,ih)':force_original_aspect_ratio=decrease:force_divisible_by=2" \
+     -c:v libx264 -preset slow -crf 20 -pix_fmt yuv420p -g 48 -movflags +faststart clip.mp4
    ```
 
-   - fits within 1600x900, keeps the aspect ratio, never upscales (a smaller edit stays as is);
+   - fits within 960x540, keeps the aspect ratio, never upscales (a smaller edit stays as is);
    - `-crf 20`: constant quality, the bitrate follows the content (no target bitrate to guess);
      raise it (22–24) only for a clip that turns out heavy and is never seen up close;
-   - `-g 24`: one keyframe per second (set it to the frame rate), so jumps in the song seek fast;
+   - `-g 48`: a keyframe every 2 s (twice the frame rate), so jumps in the song seek fast;
    - `-an`: no audio track (the sound comes from tlm); `-pix_fmt yuv420p`: what the decoder expects.
 4. **Check**: load the song in the app; a clip above budget is reported in the console.
 
