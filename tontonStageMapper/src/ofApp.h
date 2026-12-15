@@ -60,6 +60,7 @@ private:
     void drawExtendedScreen();
     void drawDefaultShader(ofFbo& fbo, int screenId);  // bad tv noise
     void drawLayers(const Programme& programme, ofFbo& fbo, int screenId);
+    void drawFilter(const LayerInfo& layer, ofShader& shader, ofFbo& fbo, int screenId);
     void drawMappingSetup();
     void renderOutput();  // the mapped image, into m_shownOutput
     void saveMappingNodes();
@@ -128,6 +129,9 @@ private:
 
     // shaders by name: built-ins (bad_tv, bg_*) + data/shaders
     ShaderLibrary m_shaderLibrary;
+    // filter layers: the image drawn so far (one, reused), and the image of the previous frame per screen
+    ofFbo m_filterInput;
+    std::map<int, ofFbo> m_previousFrames;
     ofFbo* m_shownOutput = &m_fboMapping;  // what the output and control windows display
     bool m_isCrtShaderLoaded = false;
     

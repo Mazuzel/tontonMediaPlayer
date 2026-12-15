@@ -28,6 +28,13 @@ réunis en `tlm play`, avec `--record` ou `--render`).
   l'intro propre, et un dernier sursaut sur le roulement de caisse claire
   avant Charo_no_intro). Refait par
   `clip/mosh_charo.py`.
+- [ ] Effets en direct sur le clip de Charo_no_intro, v1 (2026-12-15) à
+  essayer sur le projecteur : calques `filter` de Stage Mapper (shaders
+  `data/shaders/fx_*.frag`), du propre au fondu : couleurs décalées,
+  négatifs sur le cutter et les yeux du monstre, déchirures sur les
+  breaks, blocs sur le Pont, datamosh sur Chr 2, désagrégation sur Out ;
+  flashes photocopiés (comme inter_police), vieux film sur Mia et la fin
+  du Break, VHS sur Chr 2. Voir `songs/Charo_no_intro/programmes.xml`.
 - [ ] Remplacer les samples manquants du Digitakt : ce sont tous des
   **samples d'usine**, que le Digitakt n'exporte jamais (ni `.dtprj`, ni
   Elektron Transfer). Rien à récupérer : trouver un équivalent (noms et

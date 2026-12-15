@@ -69,7 +69,7 @@ song folder.
 ### Layers
 
 - `type`: `shader`, `clips` (image sequences / videos of `clips/`, one per screen), `clip` (a video of the
-  song, `clip/clip.mp4` by default)
+  song, `clip/clip.mp4` by default), `filter` (reworks the image drawn by the layers before it)
 - `file` (clip): another video of the song folder. Without `from`, the video follows the song: it is at
   the time in the song (the song played in order, as its stems, given by tlm) plus `offset`. A video made
   on the song's audio needs nothing else, a loop or a jump plays the right segment again.
@@ -79,6 +79,17 @@ song folder.
 - `name` (shader): built-in `bad_tv`, `bg_pulse`, `bg_strobe`, `bg_stripes`, `bg_tv_glow`, `bg_grime`, or a
   `data/shaders/<name>.frag`. A built-in wins over a data file of the same name.
   Uniforms: `resolution`, `time` (seconds since the start), `beat` (beats since the start), `bpm`, `screenId`
+- `name` (filter): a `data/shaders/<name>.frag` that reads the image drawn so far, `tex0`, and the image of
+  this screen on the previous frame, `previous` (both `sampler2DRect`, sampled at `gl_FragCoord.xy`), and
+  writes the new one: glitches, feedback. Uniforms: those of the shaders, plus `partBeat` (beats since the
+  start of the part), `amount` (the layer's, 1 by default) and `progress` (0 to 1 from `start` to `end`,
+  or the end of the part). A filter starting during the part has no zap. In the bundle: `fx_rgb_split`
+  (colors apart on each beat), `fx_tear` (VHS tearing on each eighth note), `fx_invert` (negative flash
+  on each beat), `fx_crush` (bigger and bigger blocks, fewer colors, along `progress`), `fx_smear`
+  (datamosh: the previous image dragged by blocks, the picture punching through on each beat, melting
+  more along `progress`), `fx_halftone` (photocopied in black and pink, for short bursts), `fx_oldfilm`
+  (old black and white film: grain, flicker, weave, scratches), `fx_vhs` (worn tape: washed colors,
+  tracking band, head switching noise)
 - `files` (clips): comma separated, spread over the screens; `reaffect`: beats between rotations.
   Clips and groups can be mixed: a group is replaced by its clips, in order. A group can list other groups.
   A rotation, or a layer (of any type) that starts during the part, is announced by a short zap through the

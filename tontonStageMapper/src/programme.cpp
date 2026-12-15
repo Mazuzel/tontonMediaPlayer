@@ -17,7 +17,7 @@ void Programme::shaders(std::set<std::string>& names) const
 {
     for (auto& layer : layers)
     {
-        if (layer.type == LayerType::Shader) names.insert(layer.shader);
+        if (layer.type == LayerType::Shader || layer.type == LayerType::Filter) names.insert(layer.shader);
         else if (layer.outline != LayerOutline::None) names.insert("outline");
     }
 }

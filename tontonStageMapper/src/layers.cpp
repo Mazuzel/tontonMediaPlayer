@@ -99,6 +99,7 @@ LayerType parseLayerType(const std::string& text)
 {
     if (text == "clips") return LayerType::Clips;
     if (text == "clip") return LayerType::MainClip;
+    if (text == "filter") return LayerType::Filter;
     return LayerType::Shader;
 }
 

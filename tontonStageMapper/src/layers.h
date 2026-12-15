@@ -11,9 +11,12 @@
 //       <layer type="clips" files="flotte_cut,lasers_cut" fit="contain" size="0.8" motion="bounce" outline="punk"/>
 //       <layer type="clips" files="gerard_cut" screens="odd" start="8" end="30"/>
 //       <layer type="shader" name="bg_strobe" blend="add" start="16" end="32"/>
+//       <layer type="filter" name="fx_tear" start="28" end="32"/>
 //   </programme>
 
-enum class LayerType { Shader, Clips, MainClip };
+// Filter: a shader of data/shaders that reworks the image drawn by the layers before it (tex0), and can
+// read the image shown on the previous frame (previous): glitches, feedback, datamosh-like smears
+enum class LayerType { Shader, Clips, MainClip, Filter };
 enum class LayerFit { Cover, Contain, Stretch };
 enum class LayerMotion { None, Bounce, Pulse, Wobble, Shake, Drift };
 enum class LayerOutline { None, Punk, Collage };
@@ -21,7 +24,7 @@ enum class LayerOutline { None, Punk, Collage };
 struct LayerInfo
 {
     LayerType type = LayerType::Shader;
-    std::string shader;             // shader: built-in (bg_*) or data/shaders/<name>.frag
+    std::string shader;             // shader / filter: built-in (bg_*) or data/shaders/<name>.frag
     std::vector<std::string> clips; // clips: paths of the clips (songs/<Song>/clips/<file>), spread over the screens
     std::string video;              // clip: path of the video (songs/<Song>/clip/clip.mp4 by default)
     float fromSeconds = 0.0f;       // clip: position in the video at the start of the part, or with
@@ -33,7 +36,7 @@ struct LayerInfo
     float size = 1.0f;              // clips / clip: size relative to the fitted size
     ofBlendMode blend = OF_BLENDMODE_ALPHA;
     LayerMotion motion = LayerMotion::None;
-    float amount = 1.0f;            // motion amplitude
+    float amount = 1.0f;            // motion amplitude, filter strength
     std::vector<int> screens;       // screens showing the layer: "even", "odd" or "0,2,4" (empty: all)
     bool evenScreens = false;
     bool oddScreens = false;

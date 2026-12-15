@@ -30,6 +30,24 @@ namespace
     {
         return ofGetElapsedTimeMicros() / 1e6;
     }
+
+    // copies the image of source into target (allocated or resized to it); drawing, the source is the bound
+    // fbo: it is unbound for the copy, then bound again
+    void copyFbo(ofFbo& source, ofFbo& target, ofFbo* bound)
+    {
+        if (bound) bound->end();
+        if (!target.isAllocated() || target.getWidth() != source.getWidth() || target.getHeight() != source.getHeight())
+        {
+            target.allocate(source.getWidth(), source.getHeight(), GL_RGBA);
+        }
+        target.begin();
+        ofEnableBlendMode(OF_BLENDMODE_DISABLED);
+        ofSetColor(255);
+        source.draw(0, 0);
+        ofEnableBlendMode(OF_BLENDMODE_ALPHA);
+        target.end();
+        if (bound) bound->begin();
+    }
 }
 
 
@@ -269,7 +287,8 @@ void ofApp::drawLayers(const Programme& programme, ofFbo& fbo, int screenId)
     bool zapping = false;
     for (auto& layer : programme.layers)
     {
-        if (layer.zapSeconds <= 0 || !layerShownOnScreen(layer, screenId)) continue;
+        // a filter starting changes the look, not the picture: no zap
+        if (layer.type == LayerType::Filter || layer.zapSeconds <= 0 || !layerShownOnScreen(layer, screenId)) continue;
         float zapBeats = layer.zapSeconds * bpm / 60.0f;
         float end = layer.endBeat >= 0 ? layer.endBeat : partLength;
         if (layer.startBeat > 0 && beatInPart >= layer.startBeat - zapBeats && beatInPart < layer.startBeat) zapping = true;
@@ -287,6 +306,12 @@ void ofApp::drawLayers(const Programme& programme, ofFbo& fbo, int screenId)
         if (!layerShownOnScreen(layer, screenId)) continue;
         ofEnableBlendMode(layer.blend);
         ofSetColor(255);
+
+        if (layer.type == LayerType::Filter)
+        {
+            if (ofShader* shader = m_shaderLibrary.get(layer.shader)) drawFilter(layer, *shader, fbo, screenId);
+            continue;
+        }
 
         if (layer.type == LayerType::Shader)
         {
@@ -365,6 +390,40 @@ void ofApp::drawLayers(const Programme& programme, ofFbo& fbo, int screenId)
 
     // zapping, or no layer on this screen at this moment: static noise rather than a black screen
     if (zapping || !drawnAny) drawDefaultShader(fbo, screenId);
+
+    // kept for the filters of the next frame (every frame: a filter starting finds a fresh image)
+    copyFbo(fbo, m_previousFrames[screenId], &fbo);
+}
+
+// Draws the image of fbo (drawn by the layers before) again through the filter shader. Uniforms: tex0 (that
+// image), previous (the image of this screen on the previous frame), both sampler2DRect in pixels (sample
+// them at gl_FragCoord.xy), resolution, time, beat (song beats), partBeat (beats since the start of the
+// part), bpm, screenId, amount, progress (0 to 1 from the start to the end of the layer)
+void ofApp::drawFilter(const LayerInfo& layer, ofShader& shader, ofFbo& fbo, int screenId)
+{
+    copyFbo(fbo, m_filterInput, &fbo);
+    ofFbo& previous = m_previousFrames[screenId];
+    if (!previous.isAllocated()) copyFbo(fbo, previous, &fbo);
+
+    float beatInPart = m_time.beatInPart();
+    float end = layer.endBeat >= 0 ? layer.endBeat : m_time.partLength();
+    float progress = end > layer.startBeat ? ofClamp((beatInPart - layer.startBeat) / (end - layer.startBeat), 0.0f, 1.0f) : 0.0f;
+
+    ofEnableBlendMode(OF_BLENDMODE_DISABLED);  // the filter's output replaces the image
+    shader.begin();
+    shader.setUniformTexture("tex0", m_filterInput.getTexture(), 1);
+    shader.setUniformTexture("previous", previous.getTexture(), 2);
+    shader.setUniform2f("resolution", fbo.getWidth(), fbo.getHeight());
+    shader.setUniform1f("time", m_time.songSeconds());
+    shader.setUniform1f("beat", m_time.songBeat());
+    shader.setUniform1f("partBeat", beatInPart);
+    shader.setUniform1f("bpm", m_time.bpm());
+    shader.setUniform1i("screenId", screenId);
+    shader.setUniform1f("amount", layer.amount);
+    shader.setUniform1f("progress", progress);
+    ofDrawRectangle(0, 0, fbo.getWidth(), fbo.getHeight());
+    shader.end();
+    ofEnableBlendMode(OF_BLENDMODE_ALPHA);
 }
 
 void ofApp::drawDefaultShader(ofFbo& fbo, int screenId)
