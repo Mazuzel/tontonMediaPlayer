@@ -65,16 +65,20 @@ d'origine, 0 avec les deux réglages ci-dessous.
 
 1. **Mode concert** : écarte ce qui, sur la machine, prend du processeur,
    de la mémoire ou du disque par surprise (timers systemd, indexeur de
-   fichiers, wifi et Bluetooth, compactage mémoire, animations), et met le
-   processeur au maximum (gouverneur `performance`). Sans sudo : le script
-   le demande lui-même.
+   fichiers, wifi et Bluetooth, compactage mémoire, animations, extensions
+   de surveillance de la barre), met le processeur au maximum (gouverneur
+   `performance`), empêche l'écran et le vidéoprojecteur de s'éteindre et la
+   machine de se mettre en veille, et passe en « Ne pas déranger ». Sans
+   sudo : le script le demande lui-même. Le lancer dès la connexion ; après
+   un redémarrage, le relancer (il garde l'état d'origine).
    ```sh
    tools/stage-mode.sh on                  # avant la balance
    tools/stage-mode.sh on --keep-network   # en gardant wifi et Bluetooth
    tools/stage-mode.sh status              # où en est chaque réglage
    tools/stage-mode.sh off                 # après le concert : tout revient
    ```
-   Il liste aussi les extensions GNOME actives et les programmes les plus
+   Il liste aussi les extensions GNOME restantes, les clients de
+   synchronisation lancés (Dropbox, pCloud…) et les programmes les plus
    gourmands en mémoire : fermer ce qui ne sert pas au live (navigateur,
    Claude Code…). **Aucun moniteur système dans la barre** : l'extension
    Vitals faisait un xrun toutes les 5 s (mesuré le 2026-12-14). Tout est

@@ -16,6 +16,18 @@ réunis en `tlm play`, avec `--record` ou `--render`).
 
 ## Données (à la main)
 
+- [x] Scéno d'inter_police, v1 (2026-12-15) :
+  images du clip de MoinsDeMecsCis (`clips/brut_*`, `clips/xerox_*`) qui
+  flashent à la croche puis à la double croche, sous le shader
+  `gyrophare` (`data/shaders/`). Voir `songs/inter_police/programmes.xml`.
+  Validée par l'utilisateur·ice le 2026-12-15.
+- [ ] Transition MoinsDeMecsCis → Charo, v1 (2026-12-15) à essayer sur le
+  projecteur : End, IntroCharo et IntroCharo2 montrent
+  `clip/mosh_charo.mp4`, un datamosh (images du clip sur chaque temps,
+  traînées par le mouvement de l'intro de Charo, puis le monstre, puis
+  l'intro propre, et un dernier sursaut sur le roulement de caisse claire
+  avant Charo_no_intro). Refait par
+  `clip/mosh_charo.py`.
 - [ ] Remplacer les samples manquants du Digitakt : ce sont tous des
   **samples d'usine**, que le Digitakt n'exporte jamais (ni `.dtprj`, ni
   Elektron Transfer). Rien à récupérer : trouver un équivalent (noms et

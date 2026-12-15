@@ -97,9 +97,11 @@ le redessin de la barre qui suit.
 
 Règle générale : **pas de moniteur système permanent dans la barre** (Vitals,
 system-monitor, etc.) sur une machine de live. Vitals a été désinstallé du
-portable. Pour surveiller ponctuellement : `htop`, `btop`, fermés avant de
-jouer. `tools/stage-mode.sh on` liste les extensions GNOME actives pour s'en
-souvenir.
+portable. Le PC Asus (i7-7700HQ) avait Resource Monitor, rafraîchi toutes les
+secondes : même famille, non mesuré. Pour surveiller ponctuellement : `htop`,
+`btop`, fermés avant de jouer. `tools/stage-mode.sh on` désactive les
+extensions de surveillance connues (Vitals, Resource Monitor, system-monitor,
+TopHat, Astra Monitor, Freon…) et `off` les réactive ; il liste les autres.
 
 À vérifier sur une autre machine : un capteur lent se repère en chronométrant
 les lectures de `/sys/class/hwmon/*/temp*_input` et
@@ -193,6 +195,32 @@ marge (quantum plus petit, machine plus chargée) : `linux-cachyos-rt-bore`.
 Vérifiés et sans souci sur le portable : pas d'ordonnanceur sched_ext chargé
 (`scx_loader` installé mais inactif), throttling temps réel désactivé
 (`/proc/sys/kernel/sched_rt_runtime_us` = 1000000), watchdog NMI coupé.
+
+### 3.9 Ce qui peut couper l'image ou s'afficher
+
+Pas des xruns, mais des surprises de concert :
+- **Extinction de l'écran** : GNOME éteint tous les écrans, vidéoprojecteur
+  compris, après 15 min sans clavier ni souris (`idle-delay`), puis verrouille
+  la session. Sur batterie, la machine se met en veille. Ni Stage Mapper ni
+  tlm ne l'empêchent. `tools/stage-mode.sh on` coupe extinction, verrouillage,
+  assombrissement et veille ; `off` remet les réglages d'avant.
+- **Notifications** : `on` passe en « Ne pas déranger ».
+- **Clients de synchronisation** (Dropbox, pCloud…) : ils parcourent les
+  fichiers et démarrent avec la session. `on` les signale ; les quitter à la
+  main.
+
+### 3.10 Redémarrer après le mode concert
+
+Les réglages de session (écran, notifications, extensions, animations), le
+wifi et le profil d'énergie survivent au redémarrage ; les timers, l'indexeur
+et le gouverneur reviennent. Si la machine est préparée à la maison puis
+rallumée sur place : relancer `tools/stage-mode.sh on`. Il reconnaît un mode
+concert d'avant le redémarrage, réapplique tout et garde l'état d'origine noté
+la première fois. `status` le signale.
+
+Les timers « Persistent » partent au démarrage, certains tout de suite,
+d'autres après un délai au hasard (jusqu'à 12 h pour `man-db`) : lancer `on`
+dès la connexion, il arrête aussi les tâches déjà lancées.
 
 ## 4. Après une mise à jour du système
 
