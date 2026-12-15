@@ -320,7 +320,7 @@ void ofApp::drawLayers(const Programme& programme, ofFbo& fbo, int screenId)
         else
         {
             video = m_media.video(layer.video);
-            if (video == nullptr || !video->isPlaying()) continue;
+            if (video == nullptr || !video->isPlaying() || video->isOver()) continue;  // over: static noise, not black
             content = glm::vec2(video->getWidth(), video->getHeight());
         }
         if (content.x <= 0 || content.y <= 0) continue;  // missing clip, or not loaded yet: nothing to show

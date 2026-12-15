@@ -20,6 +20,9 @@ public:
 	void playVideo(float initTime);
 	void pause();
 	bool isPlaying() const { return m_isPlaying; }
+	// the song has gone past the end of the video: nothing left to show (the screen falls back to the static
+	// noise, not to the last decoded frame, often black)
+	bool isOver() const;
 
 private:
 	int m_videoWidth = 0;

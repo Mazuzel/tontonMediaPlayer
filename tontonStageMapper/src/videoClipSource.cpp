@@ -154,6 +154,13 @@ void VideoClipSource::playVideo(float initTime) {
 	m_isPlaying = true;
 }
 
+bool VideoClipSource::isOver() const {
+	// a frame before the end: the last one is often already black, or not shown at the end of stream
+	const float kEndMarginMs = 1000.0f / 24.0f;
+	float duration = m_videoPlayer.getDuration();
+	return m_isPlaying && duration > 0.0 && m_lastTimeMs >= 1000.0 * duration - kEndMarginMs;
+}
+
 void VideoClipSource::pause() {
 	if (m_isPlaying) m_videoPlayer.setPaused(true);
 	m_isPlaying = false;

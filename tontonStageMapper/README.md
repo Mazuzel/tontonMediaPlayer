@@ -63,7 +63,8 @@ song folder.
 - `offset` (on `<programmes>`, seconds, 0 by default): where the song starts in its video, for the clip
   layers without `from`.
 - A programme is a stack of layers, drawn in order into every screen (each TV of the wall, or the
-  fullscreen surface). Nothing shown on a screen at some moment: static noise.
+  fullscreen surface). Nothing shown on a screen at some moment: static noise. A `clip` layer past the
+  end of its video (the song goes on longer) shows nothing too, never its last frame or black.
 
 ### Layers
 
