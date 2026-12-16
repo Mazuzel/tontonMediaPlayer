@@ -35,6 +35,14 @@ réunis en `tlm play`, avec `--record` ou `--render`).
   breaks, blocs sur le Pont, datamosh sur Chr 2, désagrégation sur Out ;
   flashes photocopiés (comme inter_police), vieux film sur Mia et la fin
   du Break, VHS sur Chr 2. Voir `songs/Charo_no_intro/programmes.xml`.
+- [ ] Clip complet de RayonBebe_v2, v1 (2026-12-16) à essayer sur le
+  projecteur : `clip/clip_complet.mp4` couvre tout le morceau (Élysée,
+  puis la poussette coupée toutes les 4 mesures avec les dessins de bébés
+  animés, `clip/scenes/`). Textes dessinés en calques (`clips/txt_*`)
+  sur les débuts de boucle (2 mesures) : startup nation / rayon bébé
+  3 fois chacun au Refrain, 3 « pas grave » puis « c'est juste des
+  vieux » sur PasGrave ; filtres sur les coupes. Voir
+  `songs/RayonBebe_v2/programmes.xml`.
 - [ ] Remplacer les samples manquants du Digitakt : ce sont tous des
   **samples d'usine**, que le Digitakt n'exporte jamais (ni `.dtprj`, ni
   Elektron Transfer). Rien à récupérer : trouver un équivalent (noms et
