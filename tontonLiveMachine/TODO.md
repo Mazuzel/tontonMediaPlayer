@@ -44,6 +44,16 @@ réunis en `tlm play`, avec `--record` ou `--render`).
   studio gris provisoire (`shaders/tonton_studio.frag`), puis
   `fx_oldfilm` sur tout (gardé tel quel, fond compris, le 2026-12-16).
   Aperçu : `data/renders/JeSuisUnTonton-apercu.mp4`.
+- [ ] Clip de Pakela_v3 (2026-12-16) à essayer sur le projecteur :
+  `clip/clip_complet.mp4` (`scripts/make_clip.py`), le dessin passé au
+  filtre `fx_cartoon` (aplats, contour noir qui tremble). L'enfant de MJP
+  est dans la TV : Int, l'enfant seul (fond gris) et une TV (spirale,
+  chocolats) en alternance ; Ver et Chr, la scène composée (shaders des
+  parts, chocolats qui volent vers lui), il sourit ; Ponts, scènes
+  séparées, yeux vides, flashs du monstre de Pakefini sur la TV ; puis
+  scène composée jusqu'à la fin, triste, yeux vides, flashs. Mince au
+  début, il s'épaissit. Essayer aussi en mapping mono (un seul dessin,
+  plein écran).
 - [ ] Clip complet de RayonBebe_v2, v1 (2026-12-16) à essayer sur le
   projecteur : `clip/clip_complet.mp4` couvre tout le morceau (Élysée,
   puis la poussette coupée toutes les 4 mesures avec les dessins de bébés
