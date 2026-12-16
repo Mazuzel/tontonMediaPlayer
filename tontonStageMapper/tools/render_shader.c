@@ -1,6 +1,9 @@
 // Offline render of a Stage Mapper shader layer, with an optional filter on top, like ofApp::drawFilter.
 // build: gcc -O2 -o render_shader render_shader.c -lGLEW -lglfw -lGL
-// usage: render_shader gen.frag|- filter.frag|- amount W H fps t0 seconds bpm > frames.rgb (bottom-up)
+// usage: render_shader gen.frag|- filter.frag|- amount W H fps t0 seconds bpm [part0 start end] > frames.rgb
+// (rgb24, bottom-up). t0: song seconds; part0: where the part starts (song seconds, 0 by default), start
+// and end: the beats of the part where the filter is on (the layer's start and end; elsewhere the picture
+// goes through untouched), for partBeat and progress
 // gen '-': the frames come from stdin (rgb24, bottom-up), the filter on them
 #include <GL/glew.h>
 #include <GLFW/glfw3.h>
@@ -65,10 +68,12 @@ static void common(GLuint p, int w, int h, float t, float bpm)
 
 int main(int argc, char **argv)
 {
-    if (argc != 10) { fprintf(stderr, "usage: %s gen.frag filter.frag|- amount W H fps t0 seconds bpm\n", argv[0]); return 1; }
+    if (argc != 10 && argc != 13) { fprintf(stderr, "usage: %s gen.frag filter.frag|- amount W H fps t0 seconds bpm [part0 start end]\n", argv[0]); return 1; }
     float amount = atof(argv[3]); int w = atoi(argv[4]), h = atoi(argv[5]);
     float fps = atof(argv[6]), t0 = atof(argv[7]), seconds = atof(argv[8]), bpm = atof(argv[9]);
     int withFilter = argv[2][0] != '-';
+    float part0 = argc == 13 ? atof(argv[10]) : 0.0f, start = argc == 13 ? atof(argv[11]) : 0.0f;
+    float end = argc == 13 ? atof(argv[12]) : 1e9f;
     glfwInit();
     glfwWindowHint(GLFW_VISIBLE, GLFW_FALSE);
     glfwWindowHint(GLFW_CONTEXT_VERSION_MAJOR, 3); glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR, 2);
@@ -104,12 +109,13 @@ int main(int argc, char **argv)
             glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
         }
         GLuint out = fboA;
-        if (withFilter) {
+        float partBeat = (t - part0) * bpm / 60.0f;
+        if (withFilter && partBeat >= start && partBeat < end) {
             glBindFramebuffer(GL_FRAMEBUFFER, fboB);
             common(filter, w, h, t, bpm);
             glUniform1f(glGetUniformLocation(filter, "amount"), amount);
-            glUniform1f(glGetUniformLocation(filter, "partBeat"), t * bpm / 60.0f);
-            glUniform1f(glGetUniformLocation(filter, "progress"), 0.0f);
+            glUniform1f(glGetUniformLocation(filter, "partBeat"), partBeat);
+            glUniform1f(glGetUniformLocation(filter, "progress"), end < 1e9f ? (partBeat - start) / (end - start) : 0.0f);
             glActiveTexture(GL_TEXTURE1); glBindTexture(GL_TEXTURE_RECTANGLE, texA);
             glUniform1i(glGetUniformLocation(filter, "tex0"), 1);
             glActiveTexture(GL_TEXTURE2); glBindTexture(GL_TEXTURE_RECTANGLE, prevTex);
@@ -117,7 +123,9 @@ int main(int argc, char **argv)
             glGetError();
             glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
             out = fboB;
-            glBindFramebuffer(GL_READ_FRAMEBUFFER, fboB); glBindFramebuffer(GL_DRAW_FRAMEBUFFER, fboPrev);
+        }
+        if (withFilter) {  // previous: the picture shown, filtered or not
+            glBindFramebuffer(GL_READ_FRAMEBUFFER, out); glBindFramebuffer(GL_DRAW_FRAMEBUFFER, fboPrev);
             glBlitFramebuffer(0, 0, w, h, 0, 0, w, h, GL_COLOR_BUFFER_BIT, GL_NEAREST);
         }
         glBindFramebuffer(GL_FRAMEBUFFER, out);
