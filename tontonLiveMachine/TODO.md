@@ -38,8 +38,8 @@ réunis en `tlm play`, avec `--record` ou `--render`).
 - [ ] Scéno de JeSuisUnTonton, v1 (2026-12-16) à essayer sur le
   projecteur : Tonton Gérard en motion capture (`GG/` des clips de
   DPALST), coupé sur les mesures avec un cadrage neuf à chaque coupe
-  (`clip/make_clip.py`, liste `SHOTS` ; gros plans qui suivent la tête,
-  `clip/track_head.py`). Fond vert gardé dans `clip/clip.mp4`, enlevé
+  (`scripts/make_clip.py`, liste `SHOTS` ; gros plans qui suivent la tête,
+  `scripts/track_head.py`). Fond vert gardé dans `clip/clip.mp4`, enlevé
   par Stage Mapper (`key="1"`) : le fond est le calque d'avant, un
   studio gris provisoire (`shaders/tonton_studio.frag`), puis
   `fx_oldfilm` sur tout (gardé tel quel, fond compris, le 2026-12-16).
