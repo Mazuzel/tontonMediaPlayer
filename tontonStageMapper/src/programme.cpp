@@ -18,6 +18,7 @@ void Programme::shaders(std::set<std::string>& names) const
     for (auto& layer : layers)
     {
         if (layer.type == LayerType::Shader || layer.type == LayerType::Filter) names.insert(layer.shader);
+        else if (layer.key) names.insert("key");
         else if (layer.outline != LayerOutline::None) names.insert("outline");
     }
 }
@@ -47,6 +48,7 @@ namespace
         layer.motion = parseLayerMotion(attribute("motion"));
         layer.amount = number("amount", 1.0f);
         layer.outline = parseLayerOutline(attribute("outline"));
+        layer.key = attribute("key") == "1";
         parseLayerScreens(attribute("screens"), layer);
         layer.startBeat = parseBeats(attribute("start"), 0.0f);
         layer.endBeat = parseBeats(attribute("end"), -1.0f);

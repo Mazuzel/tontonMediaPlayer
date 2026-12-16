@@ -285,6 +285,26 @@ void main()
     outputColor = result;
 }
 )";
+
+    // --- green screen keying of an image drawn through it (OF binds the drawn texture as src_tex_unit0).
+    // How green a pixel is: its green above the most of its red and blue. Flat green background: gone;
+    // the soft edges (and the green the video compression smears around them) half transparent, their
+    // green brought down to the most of red and blue, so no green fringe is left around the figure
+    const char* kKey = R"(
+#version 150
+in vec2 varyingtexcoord;
+uniform sampler2DRect src_tex_unit0;
+out vec4 outputColor;
+
+void main()
+{
+    vec4 color = texture(src_tex_unit0, varyingtexcoord);
+    float green = color.g - max(color.r, color.b);
+    float alpha = 1.0 - smoothstep(0.25, 0.55, green);
+    color.g = mix(color.g, min(color.g, max(color.r, color.b)), smoothstep(0.1, 0.3, green));
+    outputColor = vec4(color.rgb, color.a * alpha);
+}
+)";
 }
 
 ofShader* ShaderLibrary::compileBuiltin(const std::string& name, const char* fragmentSource)
@@ -347,4 +367,12 @@ ofShader* ShaderLibrary::outline()
     if (itr != m_shaders.end()) return itr->second.get();
     if (m_failed.count("outline")) return nullptr;
     return compileBuiltin("outline", kOutline);
+}
+
+ofShader* ShaderLibrary::key()
+{
+    auto itr = m_shaders.find("key");
+    if (itr != m_shaders.end()) return itr->second.get();
+    if (m_failed.count("key")) return nullptr;
+    return compileBuiltin("key", kKey);
 }

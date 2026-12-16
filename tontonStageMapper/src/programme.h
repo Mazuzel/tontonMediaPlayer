@@ -37,7 +37,7 @@ struct Programme
 
     // what it shows: clips (image sequences, small videos) and main videos
     void media(std::set<std::string>& clips, std::set<std::string>& videos) const;
-    // shaders to compile ("outline" for the outline of transparent images)
+    // shaders to compile ("outline" for the outline of transparent images, "key" for the green screens)
     void shaders(std::set<std::string>& names) const;
 };
 

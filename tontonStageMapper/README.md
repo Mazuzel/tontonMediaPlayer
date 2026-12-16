@@ -104,6 +104,8 @@ song folder.
 - `motion` (on the beat): `bounce`, `pulse`, `wobble`, `shake`, `drift`; `amount`: amplitude
 - `outline` (transparent images): `punk` (colored border changing on each beat), `collage` (white
   border and drop shadow)
+- `key="1"` (clip, clips): the green of a green screen made transparent, the layers before show through
+  (a background shader, an image). Wins over `outline`
 
 The programmes were converted from the former `structure.xml` of the songs by a one-shot script,
 `tools/convert_structures.py`, removed since (in the git history).

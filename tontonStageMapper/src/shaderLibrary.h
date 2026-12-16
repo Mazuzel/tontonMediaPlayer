@@ -21,6 +21,9 @@ public:
     // outline of transparent images (see LayerOutline); uniforms: seed, style, thickness, beat
     ofShader* outline();
 
+    // green screen made transparent (see LayerInfo::key)
+    ofShader* key();
+
 private:
     ofShader* compileBuiltin(const std::string& name, const char* fragmentSource);
 

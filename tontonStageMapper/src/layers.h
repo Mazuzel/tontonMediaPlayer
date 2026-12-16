@@ -10,6 +10,7 @@
 //       <layer type="shader" name="bg_pulse"/>
 //       <layer type="clips" files="flotte_cut,lasers_cut" fit="contain" size="0.8" motion="bounce" outline="punk"/>
 //       <layer type="clips" files="gerard_cut" screens="odd" start="8" end="30"/>
+//       <layer type="clip" file="clip/gerard_green.mp4" key="1"/>
 //       <layer type="shader" name="bg_strobe" blend="add" start="16" end="32"/>
 //       <layer type="filter" name="fx_tear" start="28" end="32"/>
 //   </programme>
@@ -43,6 +44,8 @@ struct LayerInfo
     float startBeat = 0.0f;         // shown from / until these beats, counted from the start of the part
     float endBeat = -1.0f;          // (-1: until the end of the part)
     LayerOutline outline = LayerOutline::None;
+    bool key = false;               // clip / clips: the green of a green screen made transparent (key="1"):
+                                    // the layers before show through. Wins over outline
     float zapSeconds = 0.15f;       // static noise before the layer starts or its clips rotate (0: straight cut)
 };
 

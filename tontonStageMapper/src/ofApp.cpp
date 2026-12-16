@@ -372,18 +372,23 @@ void ofApp::drawLayers(const Programme& programme, ofFbo& fbo, int screenId)
         ofScale(motion.scale);
         ofTranslate(-drawn.x / 2, -drawn.y / 2);
 
-        ofShader* outline = layer.outline != LayerOutline::None ? m_shaderLibrary.outline() : nullptr;
-        if (outline != nullptr)
+        // the shader the image is drawn through: the keying of a green screen, or an outline
+        ofShader* through = layer.key ? m_shaderLibrary.key()
+            : layer.outline != LayerOutline::None ? m_shaderLibrary.outline() : nullptr;
+        if (through != nullptr)
         {
-            outline->begin();
-            outline->setUniform1f("seed", floor(ofGetElapsedTimef() * 12.0f));  // new line shape every 2 frames
-            outline->setUniform1i("style", layer.outline == LayerOutline::Punk ? 1 : 2);
-            outline->setUniform1f("thickness", std::min(content.x, content.y) * 0.025f);
-            outline->setUniform1f("beat", beat);
+            through->begin();
+            if (!layer.key)
+            {
+                through->setUniform1f("seed", floor(ofGetElapsedTimef() * 12.0f));  // new line shape every 2 frames
+                through->setUniform1i("style", layer.outline == LayerOutline::Punk ? 1 : 2);
+                through->setUniform1f("thickness", std::min(content.x, content.y) * 0.025f);
+                through->setUniform1f("beat", beat);
+            }
         }
         if (clip != nullptr) clip->draw(drawn.x, drawn.y, layer.fps);
         else video->draw(drawn.x, drawn.y);
-        if (outline != nullptr) outline->end();
+        if (through != nullptr) through->end();
         ofPopMatrix();
     }
     ofEnableBlendMode(OF_BLENDMODE_ALPHA);
@@ -1051,6 +1056,7 @@ void ofApp::loadMedia()
             std::string name = *m_shadersToCompile.begin();
             m_shadersToCompile.erase(m_shadersToCompile.begin());
             if (name == "outline") m_shaderLibrary.outline();
+            else if (name == "key") m_shaderLibrary.key();
             else m_shaderLibrary.get(name);
         }
         else
