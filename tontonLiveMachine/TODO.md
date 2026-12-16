@@ -35,6 +35,15 @@ réunis en `tlm play`, avec `--record` ou `--render`).
   breaks, blocs sur le Pont, datamosh sur Chr 2, désagrégation sur Out ;
   flashes photocopiés (comme inter_police), vieux film sur Mia et la fin
   du Break, VHS sur Chr 2. Voir `songs/Charo_no_intro/programmes.xml`.
+- [ ] Scéno de JeSuisUnTonton, v1 (2026-12-16) à essayer sur le
+  projecteur : Tonton Gérard en motion capture (`GG/` des clips de
+  DPALST), coupé sur les mesures avec un cadrage neuf à chaque coupe
+  (`clip/make_clip.py`, liste `SHOTS` ; gros plans qui suivent la tête,
+  `clip/track_head.py`). Fond vert gardé dans `clip/clip.mp4`, enlevé
+  par Stage Mapper (`key="1"`) : le fond est le calque d'avant, un
+  studio gris provisoire (`shaders/tonton_studio.frag`), puis
+  `fx_oldfilm` sur tout (gardé tel quel, fond compris, le 2026-12-16).
+  Aperçu : `data/renders/JeSuisUnTonton-apercu.mp4`.
 - [ ] Clip complet de RayonBebe_v2, v1 (2026-12-16) à essayer sur le
   projecteur : `clip/clip_complet.mp4` couvre tout le morceau (Élysée,
   puis la poussette coupée toutes les 4 mesures avec les dessins de bébés
