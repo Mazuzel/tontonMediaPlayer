@@ -47,6 +47,7 @@ rendus et les prises de stems restent dans le `data/` du dépôt.
 | un WAV hors ligne, sans les machines (rapide, au bit près) | `tlm play ~/MJP/data/songs/Charo/Charo.js --render data/renders/Charo-strudel.wav` |
 | un WAV joué en vrai, avec le son du Model:Cycles | `tlm play ~/MJP/data/songs/Charo/Charo.js --record data/renders/Charo-live.wav` |
 | rendre toute la setlist par la chaîne live (MP3 à partager) | `python3 tools/render_setlist.py` |
+| la même chose, filmée : un seul `set.mp4`, l'image de Stage Mapper et le son | `python3 tools/render_setlist.py --video` (`--hq` : 1600x900) |
 | enregistrer les pistes d'une machine en stems | `python3 tools/machine_stems.py mc Charo`, puis `STEMS.md` |
 | écouter des samples pour choisir un kick, une caisse claire… | `tlm samples` (ou `tlm samples ~/MJP/samples//Drum\ Kits`) |
 | vérifier que le son n'a pas bougé (non-régression) | `cargo test -p tlm-app --test rendus` |
@@ -152,6 +153,7 @@ aussi son profileur à l'écran (touche `p`).
 ```sh
 tlm live                       # setlist de setlist.toml, morceaux songs/<nom>/<nom>.js
 tlm live --clock               # avec Start, la clock et Stop vers les machines (clock = true)
+tlm live --clock --record set.wav  # joue tout le set seul (mode auto), l'enregistre et quitte ; set.tsv : débuts de parties
 ```
 
 Un écran dans le terminal, en couleurs fixes (truecolor : il ne dépend pas
@@ -1035,6 +1037,41 @@ exemple `mono` ; le fichier ne change pas : c'est la somme stéréo des bus,
 avant la salle), `--keep-wav` (garder les WAV 24 bits). Ctrl-C arrête le morceau en cours (son enregistrement
 reste incomplet) et le script. Faire la checklist « Avant de jouer » avant,
 pour éviter les xruns.
+
+### Avec l'image : `--video`
+
+```sh
+python3 tools/render_setlist.py --video --venue mono    # léger, à partager : 600x338
+python3 tools/render_setlist.py --video --only Jonathan PoupiPou   # un essai court
+udisksctl mount -b /dev/sdb1                            # le disque DATA (→ /run/media/mazuzel/DATA)
+python3 tools/render_setlist.py --video --hq --out /run/media/mazuzel/DATA/rendus   # 1600x900
+```
+
+Le set est joué d'un trait, avec ses vraies transitions : `tlm live --record`,
+le mode auto, le morceau suivant chargé d'avance. On voit l'écran de `tlm live`,
+ses touches marchent (`q` deux fois : s'arrêter là, ce qui est pris est
+assemblé). À la fin :
+
+- `set.mp4` : Stage Mapper filmé et le son dedans, d'un seul tenant (48 i/s,
+  AAC 320 kb/s ; image à moins de 5 ms du son, mesuré le 2026-12-17) ;
+- `NN_<Morceau>.mp3` : le même son, découpé par morceau ;
+- `parties.txt`, avec la place de chaque morceau dans `set.mp4`.
+
+À savoir :
+
+- **Fermer Stage Mapper avant** : le script lance le sien, en plein cadre
+  (sans la déformation du projecteur ; `mapping_mono.xml` n'est pas modifié).
+  Sa fenêtre peut être couverte, mais ni redimensionnée (donc pas de `f`), ni
+  réduite, ni fermée.
+- **Écouter pendant le rendu** : `--venue mono`. Sans elle, les bus sortent sur
+  des voies séparées (basse en 1, midhigh en 2, kick en 4), faites pour la
+  console : au casque, l'équilibre est faux. Les fichiers, eux, ne changent pas.
+- Les boucles (`.loop()`) sont jouées une fois.
+- Place à prévoir pour tout le set : environ 3 Go (8 en `--hq`), surtout des
+  fichiers de travail ; vérifiée au départ. Le `set.mp4` fait environ 0,6 Go
+  (3 en `--hq`).
+- Un morceau sans programmes montre la neige de Stage Mapper.
+- Le chant de Patch Grid n'y est pas, comme dans les MP3.
 
 ## Stems des machines (Digitakt, Model:Cycles), piste par piste
 

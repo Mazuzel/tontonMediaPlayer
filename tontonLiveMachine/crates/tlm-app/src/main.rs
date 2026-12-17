@@ -105,6 +105,12 @@ enum Command {
         /// Ne pas relier la sortie audio aux haut-parleurs.
         #[arg(long)]
         no_audio: bool,
+        /// Joue tout le set sans intervention (mode auto, boucles jouées une
+        /// fois), l'enregistre d'un trait dans ce WAV (le mix des bus, machines
+        /// comprises) et quitte. Les débuts de parties vont dans un `.tsv` à côté :
+        /// heure Unix, secondes dans le WAV, morceau, partie
+        #[arg(long, conflicts_with = "no_audio")]
+        record: Option<PathBuf>,
         /// Taille de bloc demandée à PipeWire (latence : 128 ≈ 2,7 ms à 48 kHz).
         #[arg(long, default_value_t = 128)]
         quantum: u32,
@@ -156,9 +162,9 @@ fn main() -> Result<()> {
             let options = play::Play { from: from.as_deref(), clock, machines_only, record: record.as_ref() };
             play::live(&code, &data, &options, &LiveOptions { gain, no_audio, seconds, stage })
         }
-        Command::Live { data, clock, gain, no_audio, quantum, stage } => {
+        Command::Live { data, clock, gain, no_audio, record, quantum, stage } => {
             let _awake = realtime(quantum, cpu_idle);
-            live::run(&data, clock, &LiveOptions { gain, no_audio, seconds: None, stage })
+            live::run(&data, clock, record.as_deref(), &LiveOptions { gain, no_audio, seconds: None, stage })
         }
         Command::Samples { dir, data, gain, no_audio, quantum, stage } => {
             let _awake = realtime(quantum, cpu_idle);

@@ -125,7 +125,7 @@ pub struct Record {
 
 /// Écrit dans un WAV le mix des bus que recopie le callback JACK
 /// ([`tlm_host_jack::Connections::record`]), à partir du début du morceau.
-struct Recorder {
+pub(crate) struct Recorder {
     wav: hound::WavWriter<std::io::BufWriter<std::fs::File>>,
     queue: rtrb::Consumer<f32>,
     /// Échantillons (G et D comptés à part) encore à sauter : l'attente avant
@@ -136,14 +136,14 @@ struct Recorder {
 }
 
 impl Recorder {
-    fn new(path: &Path, rate: u32, queue: rtrb::Consumer<f32>, start: u64) -> Result<Self> {
+    pub(crate) fn new(path: &Path, rate: u32, queue: rtrb::Consumer<f32>, start: u64) -> Result<Self> {
         let spec = hound::WavSpec { channels: 2, sample_rate: rate, bits_per_sample: 24, sample_format: hound::SampleFormat::Int };
         let wav = hound::WavWriter::create(path, spec).with_context(|| format!("création de {}", path.display()))?;
         Ok(Self { wav, queue, skip: 2 * start, samples: 0, peak: 0.0 })
     }
 
     /// Vide la file dans le fichier.
-    fn drain(&mut self) -> Result<()> {
+    pub(crate) fn drain(&mut self) -> Result<()> {
         while let Ok(v) = self.queue.pop() {
             if self.skip > 0 {
                 self.skip -= 1;
@@ -157,11 +157,17 @@ impl Recorder {
     }
 
     /// Rend (trames, crête).
-    fn finish(mut self) -> Result<(u64, f32)> {
+    pub(crate) fn finish(mut self) -> Result<(u64, f32)> {
         self.drain()?;
         self.wav.finalize()?;
         Ok((self.samples / 2, self.peak))
     }
+}
+
+/// Heure Unix (s) de l'échantillon `at`, quand le moteur en est à `now`.
+pub(crate) fn unix_time(now: u64, at: u64, rate: u32) -> f64 {
+    let unix = SystemTime::now().duration_since(SystemTime::UNIX_EPOCH).map_or(0.0, |d| d.as_secs_f64());
+    unix + (at as f64 - now as f64) / rate as f64
 }
 
 /// Options de jeu de `tlm play`.
@@ -254,6 +260,8 @@ pub fn live(code_path: &Path, data: &Path, play: &Play, live: &LiveOptions) -> R
     let mut recorder = match (record, running.take_recording()) {
         (Some(r), Some(queue)) => {
             println!("Enregistrement du mix des bus → {}", r.output.display());
+            // Pour les débuts de parties de tools/render_setlist.py.
+            println!("Départ du morceau : {:.3} (heure Unix)", unix_time(running.now(), start, rate));
             Some(Recorder::new(&r.output, rate, queue, start)?)
         }
         _ => None,

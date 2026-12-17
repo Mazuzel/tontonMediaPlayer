@@ -7,12 +7,13 @@
 //! n'arrête ni le son ni la clock.
 
 use std::collections::VecDeque;
+use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{self, Receiver, Sender, TryRecvError};
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::{Duration, Instant, SystemTime};
 
-use anyhow::Result;
+use anyhow::{Context, Result};
 use ratatui::crossterm::event::{self, Event, KeyCode, KeyEvent, KeyEventKind, KeyModifiers};
 use ratatui::prelude::*;
 use ratatui::widgets::{Block, List, ListItem, ListState, Padding, Paragraph};
@@ -23,7 +24,7 @@ use tlm_project::profile::{Buses, Hardware};
 use tlm_project::samples::{Stem, StemWave, mix_stems};
 
 use crate::conductor::{Activity, Conductor, INSTRUMENTS, scan_activity};
-use crate::play::{HORIZON, empty_bank, machines, read_code};
+use crate::play::{HORIZON, Recorder, empty_bank, machines, read_code, unix_time};
 use crate::stage::{MeterKind, Stage, StageArgs};
 use crate::theme::*;
 use crate::tonton_osc::{Cues, FollowerState, Followers, Transport};
@@ -41,8 +42,11 @@ const TAPE_STOP_BEATS: u32 = 4;
 const JOURNAL: usize = 50;
 /// Tranches de la forme d'onde de chaque stem.
 const WAVE_BUCKETS: usize = 2000;
+/// `--record` : ce qu'on garde après la fin du set (queues de réverb).
+const RECORD_TAIL: Duration = Duration::from_secs(2);
 
-pub fn run(data: &Path, clock: bool, live: &LiveOptions) -> Result<()> {
+/// `record` : jouer le set sans intervention, l'enregistrer et quitter.
+pub fn run(data: &Path, clock: bool, record: Option<&Path>, live: &LiveOptions) -> Result<()> {
     let songs: Vec<Entry> = read_setlist(data)?
         .into_iter()
         .map(|name| {
@@ -52,10 +56,16 @@ pub fn run(data: &Path, clock: bool, live: &LiveOptions) -> Result<()> {
         .collect();
     let view = Arc::new(Mutex::new(View { songs, began: Some(Instant::now()), ..View::default() }));
     let (orders, inbox) = mpsc::channel();
+    if record.is_some() {
+        let first = lock(&view).songs.iter().position(|s| s.available).context("aucun morceau de la setlist n'a de fichier")?;
+        let _ = orders.send(Order::Auto);
+        let _ = orders.send(Order::Load(first));
+    }
     let (ready, started) = mpsc::channel();
     let control = {
         let (view, data, gain, no_audio, stage) = (view.clone(), data.to_path_buf(), live.gain, live.no_audio, live.stage.clone());
-        std::thread::spawn(move || match Control::open(&data, &stage, clock, gain, no_audio, view) {
+        let record = record.map(Path::to_path_buf);
+        std::thread::spawn(move || match Control::open(&data, &stage, clock, gain, no_audio, record.as_deref(), view) {
             Ok(mut control) => {
                 let _ = ready.send(Ok(()));
                 control.serve(&inbox);
@@ -179,6 +189,8 @@ struct View {
     journal: VecDeque<Logged>,
     /// Enchaîner sur le morceau suivant de la setlist à la fin de celui-ci.
     auto: bool,
+    /// `--record` : le set est fini, l'écran se ferme.
+    over: bool,
     /// Le morceau qui enchaînera, déjà prêt.
     next: Option<usize>,
     /// Morceau préparé en tâche de fond pour enchaîner.
@@ -309,6 +321,19 @@ struct Following {
     started: bool,
 }
 
+/// `tlm live --record` : le set d'un trait dans un WAV, et les débuts de
+/// parties dans un `.tsv`.
+struct Recording {
+    path: PathBuf,
+    wav: Recorder,
+    parts: std::fs::File,
+    started: bool,
+    /// Dernière section écrite : lancement et numéro.
+    section: Option<(u32, u32)>,
+    /// Fin du set.
+    ended: Option<Instant>,
+}
+
 struct Control {
     data: PathBuf,
     hardware: Arc<Hardware>,
@@ -356,6 +381,7 @@ struct Control {
     route_logged: Option<(u32, u32)>,
     /// Suiveurs tontonOSC du profil matériel.
     followers: Followers,
+    recording: Option<Recording>,
 }
 
 fn modified(path: &Path) -> Option<SystemTime> {
@@ -411,7 +437,15 @@ fn file_stem(file: &str) -> String {
 }
 
 impl Control {
-    fn open(data: &Path, stage: &StageArgs, clock: bool, gain: f32, no_audio: bool, view: Arc<Mutex<View>>) -> Result<Self> {
+    fn open(
+        data: &Path,
+        stage: &StageArgs,
+        clock: bool,
+        gain: f32,
+        no_audio: bool,
+        record: Option<&Path>,
+        view: Arc<Mutex<View>>,
+    ) -> Result<Self> {
         let stage = Stage::load(data, stage)?;
         let host = stage.open_host()?;
         let rate = host.sample_rate();
@@ -434,7 +468,24 @@ impl Control {
             .iter()
             .map(|m| m.program_lead_ms / 1000.0)
             .fold(followers.lead() as f64 / rate as f64, f64::max);
-        let running = host.run(engine, &stage.connections(no_audio))?;
+        let connections = tlm_host_jack::Connections { record: record.is_some(), ..stage.connections(no_audio) };
+        let running = host.run(engine, &connections)?;
+        // Depuis le temps 0 du moteur : une position du moteur est une position
+        // dans le WAV.
+        let recording = match (record, running.take_recording()) {
+            (Some(path), Some(queue)) => {
+                let tsv = path.with_extension("tsv");
+                Some(Recording {
+                    path: path.to_path_buf(),
+                    wav: Recorder::new(path, rate, queue, 0)?,
+                    parts: std::fs::File::create(&tsv).with_context(|| format!("création de {}", tsv.display()))?,
+                    started: false,
+                    section: None,
+                    ended: None,
+                })
+            }
+            _ => None,
+        };
         {
             let mut v = lock(&view);
             followers.describe().into_iter().for_each(|l| v.log(Level::Info, l));
@@ -492,6 +543,7 @@ impl Control {
             ducked: std::array::from_fn(|_| Meter { peak: 0.0, held: Instant::now(), clipped: false }),
             route_logged: None,
             followers,
+            recording,
         })
     }
 
@@ -507,6 +559,7 @@ impl Control {
                         self.playing = false;
                         self.follow();
                         self.running.stop();
+                        self.end_recording();
                         return;
                     }
                     Ok(order) => self.obey(order),
@@ -520,8 +573,65 @@ impl Control {
             self.pump();
             self.follow();
             self.update_view();
+            self.record();
             self.running.drop_retired();
             std::thread::sleep(Duration::from_millis(5));
+        }
+    }
+
+    /// `--record` : vide la file dans le WAV, lance le set une fois le premier
+    /// morceau et le suivant prêts, note les débuts de parties, joue les
+    /// boucles une fois, et ferme l'écran après la fin.
+    fn record(&mut self) {
+        let Some(mut r) = self.recording.take() else { return };
+        let mut written = r.wav.drain();
+        if !r.started && self.loading.is_none() && self.pending.is_none() {
+            r.started = true;
+            self.play(0);
+            // Le premier morceau n'a pas pu se charger (voir le journal).
+            lock(&self.view).over = !self.playing;
+        }
+        let p = self.running.position();
+        if self.playing
+            && p.run == self.run
+            && r.section != Some((p.run, p.instance))
+            && let (Some(s), Some(c)) = (p.section, &self.current)
+        {
+            r.section = Some((p.run, p.instance));
+            let unix = unix_time(self.running.now(), p.start, self.rate);
+            let line = format!("{unix:.4}\t{:.4}\t{}\t{}", p.start as f64 / self.rate as f64, c.view.name, c.view.parts[s].name);
+            written = written.and(writeln!(r.parts, "{line}").map_err(Into::into));
+            if p.looping {
+                self.send(Input::Loop(false));
+            }
+        }
+        if !self.playing && lock(&self.view).finished {
+            if r.ended.get_or_insert_with(Instant::now).elapsed() > RECORD_TAIL {
+                lock(&self.view).over = true;
+            }
+        } else {
+            r.ended = None;
+        }
+        if let Err(e) = written {
+            self.log(Level::Error, format!("enregistrement : {e:#}"));
+            lock(&self.view).over = true;
+        }
+        self.recording = Some(r);
+    }
+
+    /// Termine le WAV, et le bilan (l'écran est déjà fermé).
+    fn end_recording(&mut self) {
+        let Some(r) = self.recording.take() else { return };
+        match r.wav.finish() {
+            Ok((frames, _)) => println!("{} : {:.1} s, xruns {}", r.path.display(), frames as f64 / self.rate as f64, self.running.xruns()),
+            Err(e) => eprintln!("✗ {} : {e:#}", r.path.display()),
+        }
+        for l in lock(&self.view).journal.iter().filter(|l| l.level == Level::Error) {
+            eprintln!("✗ {}", l.text);
+        }
+        let dropped = self.running.recording_dropped();
+        if dropped > 0 {
+            println!("  ⚠ {dropped} trames perdues (file d'enregistrement pleine)");
         }
     }
 
@@ -1286,6 +1396,9 @@ fn screen(view: &Mutex<View>, orders: &Sender<Order>) -> Result<()> {
     let result = (|| -> Result<()> {
         loop {
             let v = lock(view).clone();
+            if v.over {
+                return Ok(());
+            }
             ui.follow(&v);
             ui.blink = (began.elapsed().as_millis() / 500).is_multiple_of(2);
             terminal.draw(|f| draw(f, &v, &mut ui))?;
