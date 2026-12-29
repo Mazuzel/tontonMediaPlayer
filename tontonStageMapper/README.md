@@ -89,7 +89,8 @@ song folder.
   (datamosh: the previous image dragged by blocks, the picture punching through on each beat, melting
   more along `progress`), `fx_halftone` (photocopied in black and pink, for short bursts), `fx_oldfilm`
   (old black and white film: grain, flicker, weave, scratches), `fx_vhs` (worn tape: washed colors,
-  tracking band, head switching noise)
+  tracking band, head switching noise), `fx_grain` (grain and drifting blotches on the dark parts, a band
+  slipping sideways now and then: a black background that lives)
 - `files` (clips): comma separated, spread over the screens; `reaffect`: beats between rotations.
   Clips and groups can be mixed: a group is replaced by its clips, in order. A group can list other groups.
   A rotation, or a layer (of any type) that starts during the part, is announced by a short zap through the
