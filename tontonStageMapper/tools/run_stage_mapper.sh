@@ -39,7 +39,7 @@ pin() {
     exec taskset -c "$CPUS" "$@"
 }
 
-BIN="$(cd "$(dirname "$0")/../bin" && pwd)"
+BIN="$(cd "$(dirname "$(readlink -f "$0")")/../bin" && pwd)"
 APP="$BIN/tontonStageMapper"
 SYSLIB=/usr/lib
 
