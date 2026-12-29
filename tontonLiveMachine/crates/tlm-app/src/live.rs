@@ -24,6 +24,7 @@ use tlm_project::profile::{Buses, Hardware};
 use tlm_project::samples::{Stem, StemWave, mix_stems};
 
 use crate::conductor::{Activity, Conductor, INSTRUMENTS, scan_activity};
+use crate::pad::Button;
 use crate::play::{HORIZON, Recorder, empty_bank, machines, read_code, unix_time};
 use crate::stage::{MeterKind, Stage, StageArgs};
 use crate::theme::*;
@@ -76,7 +77,12 @@ pub fn run(data: &Path, clock: bool, record: Option<&Path>, live: &LiveOptions) 
         })
     };
     started.recv()??;
-    let result = screen(&view, &orders);
+    let (buttons, pad) = mpsc::channel();
+    if record.is_none() {
+        let view = view.clone();
+        crate::pad::spawn(buttons, move |ok, text| lock(&view).log(if ok { Level::Ok } else { Level::Warn }, text));
+    }
+    let result = screen(&view, &orders, &pad);
     let _ = orders.send(Order::Quit);
     let _ = control.join();
     result
@@ -1250,6 +1256,9 @@ struct Ui {
     was_playing: bool,
     /// Phase du clignotement (le morceau suivant), deux fois par seconde.
     blink: bool,
+    /// Start de la manette sur un morceau pas encore chargé : le jouer dès
+    /// qu'il l'est.
+    start_when_loaded: Option<usize>,
 }
 
 impl Ui {
@@ -1310,6 +1319,7 @@ impl Ui {
         if !matches!(key.code, KeyCode::Enter | KeyCode::Char('q')) && !is_ctrl_c(&key) {
             self.confirm = None;
         }
+        self.start_when_loaded = None;
         if let KeyCode::Char(c) = key.code
             && let Some(i) = mute_key(c)
         {
@@ -1372,6 +1382,63 @@ impl Ui {
     }
 }
 
+impl Ui {
+    /// Un bouton de la manette : les touches du clavier, sauf Start.
+    fn pad(&mut self, button: Button, v: &View, orders: &Sender<Order>) -> bool {
+        let code = match button {
+            Button::Up => KeyCode::Up,
+            Button::Down => KeyCode::Down,
+            Button::Left => KeyCode::Left,
+            Button::Right => KeyCode::Right,
+            Button::L => KeyCode::Char('l'),
+            Button::R => KeyCode::Char('a'),
+            // Stutters : st4, st16, chop, fall.
+            Button::A => KeyCode::Char('z'),
+            Button::B => KeyCode::Char('r'),
+            Button::Y => KeyCode::Char('R'),
+            Button::X => KeyCode::Char('Z'),
+            Button::Select => KeyCode::Enter,
+            Button::Start => {
+                self.start(v, orders);
+                return true;
+            }
+        };
+        self.key(KeyEvent::new(code, KeyModifiers::NONE), v, orders)
+    }
+
+    /// Start : à l'arrêt, jouer le morceau choisi (le charger d'abord s'il
+    /// le faut) depuis la partie choisie ; pendant le jeu, cassette stop.
+    fn start(&mut self, v: &View, orders: &Sender<Order>) {
+        self.confirm = None;
+        self.start_when_loaded = None;
+        let loaded = v.song.as_ref().map(|s| s.index);
+        if v.playing {
+            let _ = orders.send(Order::TapeStop);
+        } else if loaded == Some(self.song) {
+            let _ = orders.send(Order::Play(self.part));
+        } else if let Some(entry) = v.songs.get(self.song) {
+            if entry.available {
+                let _ = orders.send(Order::Load(self.song));
+                self.start_when_loaded = Some(self.song);
+            } else {
+                self.notice(format!("pas de fichier songs/{0}/{0}.js", entry.name));
+            }
+        }
+    }
+
+    /// Joue le morceau demandé par Start dès qu'il est chargé.
+    fn start_loaded(&mut self, v: &View, orders: &Sender<Order>) {
+        if let Some(i) = self.start_when_loaded
+            && v.song.as_ref().is_some_and(|s| s.index == i)
+        {
+            self.start_when_loaded = None;
+            if !v.playing {
+                let _ = orders.send(Order::Play(self.part));
+            }
+        }
+    }
+}
+
 /// Touche de mute du n-ième instrument : 1…9 puis 0, en QWERTY comme en
 /// AZERTY (sans Maj).
 fn mute_key(c: char) -> Option<usize> {
@@ -1389,7 +1456,7 @@ fn is_ctrl_c(key: &KeyEvent) -> bool {
     key.code == KeyCode::Char('c') && key.modifiers.contains(KeyModifiers::CONTROL)
 }
 
-fn screen(view: &Mutex<View>, orders: &Sender<Order>) -> Result<()> {
+fn screen(view: &Mutex<View>, orders: &Sender<Order>, pad: &Receiver<Button>) -> Result<()> {
     let mut terminal = ratatui::init();
     let mut ui = Ui::default();
     let began = Instant::now();
@@ -1400,6 +1467,12 @@ fn screen(view: &Mutex<View>, orders: &Sender<Order>) -> Result<()> {
                 return Ok(());
             }
             ui.follow(&v);
+            ui.start_loaded(&v, orders);
+            while let Ok(button) = pad.try_recv() {
+                if !ui.pad(button, &v, orders) {
+                    return Ok(());
+                }
+            }
             ui.blink = (began.elapsed().as_millis() / 500).is_multiple_of(2);
             terminal.draw(|f| draw(f, &v, &mut ui))?;
             if event::poll(Duration::from_millis(40))?

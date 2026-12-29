@@ -3,6 +3,7 @@
 mod browse;
 mod conductor;
 mod live;
+mod pad;
 mod play;
 mod stage;
 mod theme;

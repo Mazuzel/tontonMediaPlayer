@@ -281,6 +281,26 @@ vu-mètres séparés. Quand une partie change le bus d'une entrée
 | `c` | éteindre les témoins `CLIP` des vu-mètres |
 | `q` ou Ctrl-C | quitter (deux appuis) |
 
+**Manette USB au format SNES** : branchée avant ou pendant le set (tlm la
+cherche toutes les secondes, le journal dit « manette … branchée »), elle
+double le clavier.
+
+| Bouton | Effet |
+|---|---|
+| croix ↑ ↓ ← → | comme les flèches : morceau, partie |
+| Start | à l'arrêt : jouer le morceau choisi depuis la partie choisie (en le chargeant d'abord s'il ne l'est pas) ; pendant le jeu : cassette stop (`s`) |
+| L | boucler la partie en cours, ou la libérer (`l`) |
+| R | mode auto (`a`) |
+| A (rouge) | stutter st4 (`z`) |
+| B (jaune) | stutter st16 (`r`) |
+| Y (vert) | stutter chop (Maj+`R`) |
+| X (bleu) | stutter fall (Maj+`Z`) |
+| Select | comme Entrée : sauter à la partie choisie, ou charger le morceau choisi (pendant le jeu, deux appuis : arrêter et charger) |
+
+Lue par l'interface joystick de Linux (`/dev/input/by-id/*-joystick`),
+avec les numéros de boutons des manettes SNES USB génériques (`081f:e401`) ;
+une autre manette peut les avoir dans un autre ordre (`src/pad.rs`).
+
 - **Reprendre** relance toujours la partie depuis son début, program
   changes et Start compris : la sélection reste sur la partie arrêtée.
 - **La sélection suit la partie jouée** tant qu'on ne la déplace pas.
